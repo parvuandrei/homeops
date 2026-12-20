@@ -21,3 +21,27 @@ node_modules/
 __pycache__/
 *.log
 .DS_Store
+
+# HomeOps runtime credentials and deployment-local configuration
+api-key
+.env
+.env.*
+!.env.example
+
+# Backups and runtime state
+*.backup
+*.backup-*
+*.bak
+*.sqlite
+*.sqlite3
+*.db
+*-raw.json
+exports/
+__pycache__/
+*.pyc
+
+# Private keys and local certificates
+*.key
+*.pem
+*.crt
+*.p12

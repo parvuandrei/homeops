@@ -1,0 +1,95 @@
+{
+  "id": "TsBkD6rDey5vnwC5",
+  "name": "HomeOps - Tool - Incident History",
+  "active": false,
+  "nodes": [
+    {
+      "parameters": {
+        "inputSource": "passthrough"
+      },
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        -544,
+        -16
+      ],
+      "id": "b3332fe8-2483-47dd-8afa-da8617de5875",
+      "name": "Receive Tool Request"
+    },
+    {
+      "parameters": {
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "homeops_outbox"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "source",
+              "keyValue": "ORCHESTRATOR"
+            },
+            {
+              "keyName": "createdAt",
+              "condition": "gte",
+              "keyValue": "={{ $now.minus({ hours: 24 }).toUTC().toISO() }}"
+            }
+          ]
+        },
+        "limit": 100,
+        "orderBy": true
+      },
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        -320,
+        -16
+      ],
+      "id": "9c347686-3d9f-42db-8d31-c6767959bdb4",
+      "name": "Retrieve Incident History",
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "jsCode": "const now = new Date();\nconst from = new Date(now.getTime() - 24 * 60 * 60 * 1000);\n\nconst rows = $input.all()\n  .map(item => item.json)\n  .filter(row => row.outboxKey);\n\nconst events = [];\n\nlet unreadableRecords = 0;\n\nfor (const row of rows) {\n\n  let notification;\n\n  try {\n    const payload = typeof row.payload === 'string'\n      ? JSON.parse(row.payload)\n      : row.payload;\n\n    notification = payload?.notification;\n\n    if (!notification) {\n      unreadableRecords++;\n      continue;\n    }\n\n  } catch {\n    unreadableRecords++;\n    continue;\n  }\n\n  const transitions = Array.isArray(notification.events)\n    ? notification.events\n    : [];\n\n  for (const event of transitions) {\n\n    if (![\n      'NEW_INCIDENT',\n      'STATUS_CHANGED',\n      'RECOVERED'\n    ].includes(event.event)) {\n      continue;\n    }\n\n    events.push({\n      timestamp: notification.timestamp ?? row.createdAt,\n      name: event.name,\n      category: event.category,\n      event: event.event,\n      status: event.status,\n\n      notificationStatus: row.status,\n      telegramStatus: row.telegramStatus,\n      gmailStatus: row.gmailStatus\n    });\n  }\n}\n\nevents.sort(\n  (a, b) => Date.parse(b.timestamp) - Date.parse(a.timestamp)\n);\n\nreturn [{\n  json: {\n    available: true,\n\n    reportingWindow: {\n      from: from.toISOString(),\n      to: now.toISOString(),\n      hours: 24\n    },\n\n    summary: {\n      queueRecords: rows.length,\n\n      newIncidents: events.filter(\n        e => e.event === 'NEW_INCIDENT'\n      ).length,\n\n      recoveries: events.filter(\n        e => e.event === 'RECOVERED'\n      ).length,\n\n      statusChanges: events.filter(\n        e => e.event === 'STATUS_CHANGED'\n      ).length,\n\n      unreadableRecords,\n\n      potentiallyTruncated:\n        rows.length >= 100 || events.length > 100\n    },\n\n    incidents: events.slice(0, 100),\n\n    note: \"Based on recorded notification history. May include real incidents detected during manual monitoring executions.\"\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -96,
+        -16
+      ],
+      "id": "c2d17e99-8f55-4c88-bf13-29f78bb651bb",
+      "name": "Return Incident Evidence"
+    }
+  ],
+  "connections": {
+    "Receive Tool Request": {
+      "main": [
+        [
+          {
+            "node": "Retrieve Incident History",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Retrieve Incident History": {
+      "main": [
+        [
+          {
+            "node": "Return Incident Evidence",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  }
+}

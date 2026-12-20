@@ -1,0 +1,19 @@
+# Replace the example address, subnet and password hash
+# before adding this site to an existing Caddy configuration.
+
+https://192.0.2.10:8443 {
+    tls internal
+
+    route {
+        @outside not remote_ip 192.0.2.0/24
+        respond @outside 403
+
+        basic_auth {
+            homeops REPLACE_WITH_PASSWORD_HASH
+        }
+
+        reverse_proxy 127.0.0.1:8088 {
+            header_up -Authorization
+        }
+    }
+}

@@ -1,0 +1,18 @@
+[Unit]
+Description=HomeOps Insights Dashboard
+After=network.target docker.service
+
+[Service]
+Type=simple
+User=homeops
+WorkingDirectory=/opt/homeops/dashboard
+EnvironmentFile=-/etc/homeops/dashboard.env
+ExecStart=/usr/bin/python3 /opt/homeops/dashboard/server.py
+Restart=on-failure
+RestartSec=3
+NoNewPrivileges=true
+PrivateTmp=true
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

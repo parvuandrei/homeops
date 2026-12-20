@@ -16,7 +16,7 @@
     },
     {
       "parameters": {
-        "jsCode": "const hours = 24;\nconst now = Date.now();\n\nreturn [{\n  json: {\n    periodHours: hours,\n\n    from: new Date(\n      now - hours * 60 * 60 * 1000\n    ).toISOString(),\n\n    to: new Date(now).toISOString(),\n\n    executionMode: \"ALL\"\n  }\n}];"
+        "jsCode": "const hours = 24;\nconst now = Date.now();\n\nreturn [{\n  json: {\n    periodHours: hours,\n\n    from: new Date(\n      now - hours * 60 * 60 * 1000\n    ).toISOString(),\n\n    to: new Date(now).toISOString(),\n\n    executionMode: \"production\"\n  }\n}];"
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -32,10 +32,8 @@
         "operation": "get",
         "dataTableId": {
           "__rl": true,
-          "value": "gk4st4dWkb5WEKN3",
-          "mode": "list",
-          "cachedResultName": "homeops_executions",
-          "cachedResultUrl": "/projects/pTuvTrnO1Mdo4Z1z/datatables/gk4st4dWkb5WEKN3"
+          "mode": "name",
+          "value": "homeops_executions"
         },
         "matchType": "allConditions",
         "returnAll": true
@@ -62,6 +60,32 @@
       ],
       "id": "e49d61bc-d6ad-4dba-9b2e-465659bc0844",
       "name": "Calculate Operational KPIs"
+    },
+    {
+      "parameters": {
+        "inputSource": "passthrough"
+      },
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        -624,
+        -160
+      ],
+      "id": "7f049c79-a297-4e56-8f4b-cbb20a7c4d3b",
+      "name": "Receive Tool Request"
+    },
+    {
+      "parameters": {
+        "jsCode": "const kpi = $input.first().json;\nconst config = $('Define Reporting Window').first().json;\n\nconst execution = kpi.executionMetrics ?? {};\nconst infrastructure = kpi.infrastructureMetrics ?? {};\nconst incidents = kpi.incidentMetrics ?? {};\nconst notifications = kpi.notificationMetrics ?? {};\n\nreturn [{\n  json: {\n    available: execution.recordedExecutions > 0,\n\n    reportingWindow: {\n      from: config.from,\n      to: config.to,\n      hours: config.periodHours ?? 24,\n      executionMode: config.executionMode\n    },\n\n    monitoring: {\n      recordedExecutions:\n        execution.recordedExecutions ?? 0,\n\n      averageDurationMs:\n        execution.averageDurationMs ?? null,\n\n      p95DurationMs:\n        execution.p95DurationMs ?? null\n    },\n\n    reliability: {\n      healthySamplePercentage:\n        infrastructure.healthySamplePercentage ?? null\n    },\n\n    incidents: {\n      newIncidents:\n        incidents.newIncidents ?? null,\n\n      recoveredIncidents:\n        incidents.recoveredIncidents ?? null\n    },\n\n    alertEfficiency: {\n      suppressedOngoingAlertCycles:\n        notifications.suppressedOngoingAlertCycles ?? null\n    },\n\n    interpretation: {\n      healthySamplePercentage:\n        \"Percentage of recorded healthy infrastructure samples, not measured uptime.\",\n\n      executionDuration:\n        \"Monitoring and queueing duration, not notification delivery time.\",\n\n      suppressedOngoingAlertCycles:\n        \"Monitoring cycles where an ongoing incident did not require a repeat alert.\"\n    }\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        272,
+        -16
+      ],
+      "id": "1ac53d51-2535-4659-b77a-6fb17784c241",
+      "name": "Return Operational Evidence"
     }
   ],
   "connections": {
@@ -97,10 +121,31 @@
           }
         ]
       ]
+    },
+    "Receive Tool Request": {
+      "main": [
+        [
+          {
+            "node": "Define Reporting Window",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Calculate Operational KPIs": {
+      "main": [
+        [
+          {
+            "node": "Return Operational Evidence",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
     }
   },
   "settings": {
-    "executionOrder": "v1",
-    "binaryMode": "separate"
+    "executionOrder": "v1"
   }
 }

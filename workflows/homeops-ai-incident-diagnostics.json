@@ -59,8 +59,7 @@
         "modelId": {
           "__rl": true,
           "value": "gpt-4o-mini",
-          "mode": "list",
-          "cachedResultName": "GPT-4O-MINI"
+          "mode": "list"
         },
         "responses": {
           "values": [
@@ -160,7 +159,6 @@
     }
   },
   "settings": {
-    "executionOrder": "v1",
-    "binaryMode": "separate"
+    "executionOrder": "v1"
   }
 }

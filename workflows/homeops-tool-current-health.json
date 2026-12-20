@@ -1,0 +1,91 @@
+{
+  "id": "I6Zw0WfAvfQnNain",
+  "name": "HomeOps - Tool - Current Health",
+  "active": false,
+  "nodes": [
+    {
+      "parameters": {
+        "inputSource": "passthrough"
+      },
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        -544,
+        -16
+      ],
+      "id": "5e3b119f-854a-4a71-ba44-e0089b1f2b51",
+      "name": "Receive Tool Request"
+    },
+    {
+      "parameters": {
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "homeops_executions"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "executionMode",
+              "keyValue": "production"
+            }
+          ]
+        },
+        "limit": 1,
+        "orderBy": true,
+        "orderByColumn": "timestamp"
+      },
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        -320,
+        -16
+      ],
+      "id": "1f0e6371-3ea4-4914-81a8-920d2c1f48e8",
+      "name": "Retrieve Latest Health Snapshot",
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "jsCode": "const row = $input.first()?.json ?? {};\n\nfunction parse(value) {\n  try {\n    if (!value) return {};\n    return typeof value === 'string'\n      ? JSON.parse(value) ?? {}\n      : value;\n  } catch {\n    return {};\n  }\n}\n\nfunction list(value) {\n  return Array.isArray(value) ? value.slice(0, 100) : [];\n}\n\nif (!row.timestamp) {\n  return [{\n    json: {\n      available: false,\n      reason: \"No production health snapshot available\"\n    }\n  }];\n}\n\nconst apps = parse(row.applicationDetails);\nconst network = parse(row.networkDetails);\nconst internet = parse(row.internetDetails);\n\nreturn [{\n  json: {\n    available: true,\n\n    observedAt: row.timestamp,\n\n    snapshotAgeMinutes: Math.max(\n      0,\n      Math.round(\n        (Date.now() - Date.parse(row.timestamp)) / 60000\n      )\n    ),\n\n    overallStatus: row.overallStatus,\n    activeIncidents: row.activeIncidents ?? null,\n\n    applications: {\n      status: row.applicationStatus,\n      healthScore: apps.healthScore ?? null,\n      services: list(apps.services).map(s => ({\n        name: s.service,\n        category: s.category,\n        criticality: s.criticality,\n        status: s.status,\n        statusCode: s.statusCode ?? null\n      }))\n    },\n\n    network: {\n      status: row.networkStatus,\n      healthScore: network.healthScore ?? null,\n      inventoryComplete: network.inventoryComplete ?? null,\n      devices: list(network.devices).map(d => ({\n        name: d.name,\n        model: d.model,\n        state: d.state,\n        status: d.status,\n        firmware: d.firmware,\n        firmwareUpdatable: d.firmwareUpdatable ?? null\n      }))\n    },\n\n    internet: {\n      status: row.internetStatus,\n      probeDurationMs: internet.probeDurationMs ?? null,\n      probes: list(internet.probes).map(p => ({\n        provider: p.provider,\n        status: p.status,\n        statusCode: p.statusCode ?? null\n      }))\n    }\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -96,
+        -16
+      ],
+      "id": "3f272f0d-b5f8-4294-b1f5-c906872d37ab",
+      "name": "Return Health Evidence"
+    }
+  ],
+  "connections": {
+    "Receive Tool Request": {
+      "main": [
+        [
+          {
+            "node": "Retrieve Latest Health Snapshot",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Retrieve Latest Health Snapshot": {
+      "main": [
+        [
+          {
+            "node": "Return Health Evidence",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  }
+}

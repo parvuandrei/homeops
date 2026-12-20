@@ -42,7 +42,7 @@
     },
     {
       "parameters": {
-        "chatId": "YOUR_TELEGRAM_CHAT_ID",
+        "chatId": "__TELEGRAM_CHAT_ID__",
         "text": "={{ $json.telegramMessage }}",
         "additionalFields": {
           "appendAttribution": false,
@@ -58,7 +58,6 @@
       ],
       "id": "b8c66665-1152-43b6-9221-b73690180ea6",
       "name": "Send Telegram Alert",
-      "webhookId": "58e2e930-f3b1-4054-ba8f-bd1133670ecc",
       "alwaysOutputData": true,
       "onError": "continueRegularOutput"
     },
@@ -106,7 +105,6 @@
       ],
       "id": "236bc4b9-a7cd-42b9-a652-7f15a090ac4b",
       "name": "Send Gmail Alert",
-      "webhookId": "8c8d2667-f4f3-4eeb-a9e7-b1dba7484417",
       "alwaysOutputData": true,
       "onError": "continueRegularOutput"
     },
@@ -309,7 +307,6 @@
     }
   },
   "settings": {
-    "executionOrder": "v1",
-    "binaryMode": "separate"
+    "executionOrder": "v1"
   }
 }

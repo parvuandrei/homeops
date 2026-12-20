@@ -1,0 +1,170 @@
+{
+  "id": "ULeNd9h3YA78KSJC",
+  "name": "HomeOps - Daily AI Briefing",
+  "active": false,
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "triggerAtHour": 8
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.4,
+      "position": [
+        -480,
+        0
+      ],
+      "id": "1fd9edac-4cfb-4099-a1d2-c9e8132834f7",
+      "name": "Daily Briefing Schedule"
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        -480,
+        192
+      ],
+      "id": "45e7f32b-2b40-4fa7-9823-2dff5ff68e30",
+      "name": "When clicking ‘Execute workflow’"
+    },
+    {
+      "parameters": {
+        "jsCode": "return [{\n  json: {\n    chatInput: `\nGenerate today's HomeOps operational briefing.\n\nConsult all three tools: current health, incident history\nand operational analytics.\n\nInclude:\n- Overall infrastructure status.\n- Active issues and affected components.\n- Incidents and recoveries in the last 24 hours.\n- Monitoring reliability and performance.\n- Firmware updates, if known.\n- Top three recommended actions.\n\nClearly identify missing or unavailable evidence.\nDo not speculate about root causes.\nKeep the briefing concise and under 350 words.\n    `.trim()\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -208,
+        0
+      ],
+      "id": "233dc210-c45d-4064-9848-b9c33e1a659a",
+      "name": "Prepare Briefing Request"
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "ZHfzqfaxDun7UgT8"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {},
+          "matchingColumns": [],
+          "schema": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.4,
+      "position": [
+        0,
+        0
+      ],
+      "id": "21236dd1-a23f-41d0-99e7-b24d05062086",
+      "name": "Generate AI Briefing"
+    },
+    {
+      "parameters": {
+        "jsCode": "const result = $input.first().json;\n\nif (\n  typeof result.output !== 'string' ||\n  !result.output.trim()\n) {\n  throw new Error('AI briefing unavailable');\n}\n\nconst date = new Date().toLocaleDateString('en-GB', {\n  timeZone: 'Europe/Bucharest',\n  day: 'numeric',\n  month: 'long',\n  year: 'numeric'\n});\n\nreturn [{\n  json: {\n    subject: `HomeOps Daily Briefing - ${date}`,\n\n    message: [\n      '🏠 HomeOps Daily Operational Briefing',\n      '',\n      result.output.trim(),\n      '',\n      '---',\n      'AI-generated from recorded infrastructure telemetry.',\n      'Recommendations require human review.'\n    ].join('\\n')\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        224,
+        0
+      ],
+      "id": "19807e6a-f8c8-4ff0-8abb-e1f294661f34",
+      "name": "Prepare Briefing Email"
+    },
+    {
+      "parameters": {
+        "sendTo": "operator@example.invalid",
+        "subject": "={{ $json.subject }}",
+        "emailType": "text",
+        "message": "={{ $json.message }}",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        448,
+        0
+      ],
+      "id": "9e7b439d-9db7-4fff-99c1-e7f9d530c6b1",
+      "name": "Send Daily Briefing"
+    }
+  ],
+  "connections": {
+    "When clicking ‘Execute workflow’": {
+      "main": [
+        [
+          {
+            "node": "Prepare Briefing Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Daily Briefing Schedule": {
+      "main": [
+        [
+          {
+            "node": "Prepare Briefing Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Briefing Request": {
+      "main": [
+        [
+          {
+            "node": "Generate AI Briefing",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Generate AI Briefing": {
+      "main": [
+        [
+          {
+            "node": "Prepare Briefing Email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Briefing Email": {
+      "main": [
+        [
+          {
+            "node": "Send Daily Briefing",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  }
+}

@@ -16,7 +16,7 @@
     },
     {
       "parameters": {
-        "url": "https://unifi.example.invalid/proxy/network/integration/v1/sites",
+        "url": "https://192.0.2.10/proxy/network/integration/v1/sites",
         "authentication": "genericCredentialType",
         "genericAuthType": "httpHeaderAuth",
         "options": {
@@ -48,7 +48,7 @@
     },
     {
       "parameters": {
-        "url": "={{ 'https://unifi.example.invalid/proxy/network/integration/v1/sites/' + $json.id + '/devices' }}",
+        "url": "={{ 'https://192.0.2.10/proxy/network/integration/v1/sites/' + $json.id + '/devices' }}",
         "authentication": "genericCredentialType",
         "genericAuthType": "httpHeaderAuth",
         "options": {
@@ -68,7 +68,7 @@
     },
     {
       "parameters": {
-        "jsCode": "const response = $input.first().json;\n\n// Handle missing or invalid API data\nif (!Array.isArray(response.data)) {\n  return [{\n    json: {\n      timestamp: new Date().toISOString(),\n      overallStatus: \"UNKNOWN\",\n      reason: \"Unable to retrieve network inventory\",\n      devices: []\n    }\n  }];\n}\n\nconst devices = response.data.map(device => ({\n  name: device.name,\n  model: device.model,\n  state: device.state,\n  firmware: device.firmwareVersion,\n  status: device.state === \"ONLINE\" ? \"UP\"\n  : device.state === \"OFFLINE\" ? \"DOWN\"\n  : \"DEGRADED\"\n}));\n\nconst online = devices.filter(d => d.state === \"ONLINE\");\nconst offline = devices.filter(d => d.state === \"OFFLINE\");\nconst interrupted = devices.filter(\n  d => d.state === \"CONNECTION_INTERRUPTED\"\n);\nconst anomalies = devices.filter(d => d.state !== \"ONLINE\");\n\nconst total = devices.length;\nconst inventoryComplete = total === response.totalCount;\n\nlet overallStatus = \"HEALTHY\";\n\nif (!inventoryComplete || total === 0) {\n  overallStatus = \"UNKNOWN\";\n} else if (offline.length === total) {\n  overallStatus = \"DOWN\";\n} else if (anomalies.length > 0) {\n  overallStatus = \"DEGRADED\";\n}\n\nreturn [{\n  json: {\n    timestamp: new Date().toISOString(),\n    overallStatus,\n    healthScore: total > 0\n      ? Math.round((online.length / total) * 100)\n      : null,\n    inventoryComplete,\n    totalDevices: total,\n    onlineDevices: online.length,\n    offlineDevices: offline.length,\n    interruptedDevices: interrupted.length,\n    anomalies,\n    devices\n  }\n}];"
+        "jsCode": "const response = $input.first().json;\n\n// Handle missing or invalid API data\nif (!Array.isArray(response.data)) {\n  return [{\n    json: {\n      timestamp: new Date().toISOString(),\n      overallStatus: \"UNKNOWN\",\n      reason: \"Unable to retrieve network inventory\",\n      devices: []\n    }\n  }];\n}\n\nconst devices = response.data.map(device => ({\n  name: device.name,\n  model: device.model,\n  state: device.state,\n  firmware: device.firmwareVersion,\n  firmwareUpdatable: typeof device.firmwareUpdatable === \"boolean\"\n  ? device.firmwareUpdatable\n  : null,\n  status: device.state === \"ONLINE\" ? \"UP\"\n  : device.state === \"OFFLINE\" ? \"DOWN\"\n  : \"DEGRADED\"\n}));\n\nconst online = devices.filter(d => d.state === \"ONLINE\");\nconst offline = devices.filter(d => d.state === \"OFFLINE\");\nconst interrupted = devices.filter(\n  d => d.state === \"CONNECTION_INTERRUPTED\"\n);\nconst anomalies = devices.filter(d => d.state !== \"ONLINE\");\n\nconst total = devices.length;\nconst inventoryComplete = total === response.totalCount;\n\nlet overallStatus = \"HEALTHY\";\n\nif (!inventoryComplete || total === 0) {\n  overallStatus = \"UNKNOWN\";\n} else if (offline.length === total) {\n  overallStatus = \"DOWN\";\n} else if (anomalies.length > 0) {\n  overallStatus = \"DEGRADED\";\n}\n\nreturn [{\n  json: {\n    timestamp: new Date().toISOString(),\n    overallStatus,\n    healthScore: total > 0\n      ? Math.round((online.length / total) * 100)\n      : null,\n    inventoryComplete,\n    totalDevices: total,\n    onlineDevices: online.length,\n    offlineDevices: offline.length,\n    interruptedDevices: interrupted.length,\n    anomalies,\n    devices\n  }\n}];"
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -151,7 +151,6 @@
     }
   },
   "settings": {
-    "executionOrder": "v1",
-    "binaryMode": "separate"
+    "executionOrder": "v1"
   }
 }

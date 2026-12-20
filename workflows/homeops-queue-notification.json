@@ -58,10 +58,8 @@
         "operation": "get",
         "dataTableId": {
           "__rl": true,
-          "value": "u4l4LeqrUlmmnWwp",
-          "mode": "list",
-          "cachedResultName": "homeops_outbox",
-          "cachedResultUrl": "/projects/pTuvTrnO1Mdo4Z1z/datatables/u4l4LeqrUlmmnWwp"
+          "mode": "name",
+          "value": "homeops_outbox"
         },
         "matchType": "allConditions",
         "filters": {
@@ -135,10 +133,8 @@
       "parameters": {
         "dataTableId": {
           "__rl": true,
-          "value": "u4l4LeqrUlmmnWwp",
-          "mode": "list",
-          "cachedResultName": "homeops_outbox",
-          "cachedResultUrl": "/projects/pTuvTrnO1Mdo4Z1z/datatables/u4l4LeqrUlmmnWwp"
+          "mode": "name",
+          "value": "homeops_outbox"
         },
         "columns": {
           "mappingMode": "autoMapInputData",
@@ -404,7 +400,6 @@
     }
   },
   "settings": {
-    "executionOrder": "v1",
-    "binaryMode": "separate"
+    "executionOrder": "v1"
   }
 }

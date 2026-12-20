@@ -93,7 +93,7 @@
     },
     {
       "parameters": {
-        "jsCode": "const services = [\n  {\n    service: \"Jellyfin\",\n    url: \"http://home-server.example.invalid:8096/health\",\n    category: \"Media\",\n    criticality: \"Medium\"\n  },\n  {\n    service: \"Mealie\",\n    url: \"http://home-server.example.invalid:9925/\",\n    category: \"Application\",\n    criticality: \"Low\"\n  },\n  {\n    service: \"Home Assistant\",\n    url: \"http://home-server.example.invalid:8123/\",\n    category: \"Home Automation\",\n    criticality: \"High\"\n  }\n];\n\nreturn services.map(service => ({\n  json: service\n}));"
+        "jsCode": "const services = [\n  {\n    service: \"Jellyfin\",\n    url: \"http://192.0.2.11:8096/health\",\n    category: \"Media\",\n    criticality: \"Medium\"\n  },\n  {\n    service: \"Mealie\",\n    url: \"http://192.0.2.11:9925/\",\n    category: \"Application\",\n    criticality: \"Low\"\n  },\n  {\n    service: \"Home Assistant\",\n    url: \"http://192.0.2.11:8123/\",\n    category: \"Home Automation\",\n    criticality: \"High\"\n  }\n];\n\nreturn services.map(service => ({\n  json: service\n}));"
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -189,7 +189,6 @@
     }
   },
   "settings": {
-    "executionOrder": "v1",
-    "binaryMode": "separate"
+    "executionOrder": "v1"
   }
 }

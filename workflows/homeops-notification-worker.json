@@ -19,10 +19,8 @@
         "operation": "get",
         "dataTableId": {
           "__rl": true,
-          "value": "u4l4LeqrUlmmnWwp",
-          "mode": "list",
-          "cachedResultName": "homeops_outbox",
-          "cachedResultUrl": "/projects/pTuvTrnO1Mdo4Z1z/datatables/u4l4LeqrUlmmnWwp"
+          "mode": "name",
+          "value": "homeops_outbox"
         },
         "matchType": "allConditions",
         "filters": {
@@ -57,10 +55,8 @@
         "operation": "update",
         "dataTableId": {
           "__rl": true,
-          "value": "u4l4LeqrUlmmnWwp",
-          "mode": "list",
-          "cachedResultName": "homeops_outbox",
-          "cachedResultUrl": "/projects/pTuvTrnO1Mdo4Z1z/datatables/u4l4LeqrUlmmnWwp"
+          "mode": "name",
+          "value": "homeops_outbox"
         },
         "matchType": "allConditions",
         "filters": {
@@ -306,10 +302,8 @@
       "parameters": {
         "workflowId": {
           "__rl": true,
-          "value": "33QDn3Dd86teYv7x",
           "mode": "list",
-          "cachedResultUrl": "/workflow/33QDn3Dd86teYv7x",
-          "cachedResultName": "HomeOps - AI Incident Diagnostics"
+          "value": "33QDn3Dd86teYv7x"
         },
         "workflowInputs": {
           "mappingMode": "defineBelow",
@@ -338,10 +332,8 @@
       "parameters": {
         "workflowId": {
           "__rl": true,
-          "value": "mcTuB1tWPsjttTNP",
           "mode": "list",
-          "cachedResultUrl": "/workflow/mcTuB1tWPsjttTNP",
-          "cachedResultName": "HomeOps - Notification Dispatcher"
+          "value": "mcTuB1tWPsjttTNP"
         },
         "workflowInputs": {
           "mappingMode": "defineBelow",
@@ -384,10 +376,8 @@
         "operation": "update",
         "dataTableId": {
           "__rl": true,
-          "value": "u4l4LeqrUlmmnWwp",
-          "mode": "list",
-          "cachedResultName": "homeops_outbox",
-          "cachedResultUrl": "/projects/pTuvTrnO1Mdo4Z1z/datatables/u4l4LeqrUlmmnWwp"
+          "mode": "name",
+          "value": "homeops_outbox"
         },
         "matchType": "allConditions",
         "filters": {
@@ -713,7 +703,6 @@
     }
   },
   "settings": {
-    "executionOrder": "v1",
-    "binaryMode": "separate"
+    "executionOrder": "v1"
   }
 }

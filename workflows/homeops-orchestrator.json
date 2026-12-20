@@ -18,10 +18,8 @@
       "parameters": {
         "workflowId": {
           "__rl": true,
-          "value": "KMSdkV9b3RXYivny",
           "mode": "list",
-          "cachedResultUrl": "/workflow/KMSdkV9b3RXYivny",
-          "cachedResultName": "HomeOps - Application Health"
+          "value": "KMSdkV9b3RXYivny"
         },
         "workflowInputs": {
           "mappingMode": "defineBelow",
@@ -50,10 +48,8 @@
       "parameters": {
         "workflowId": {
           "__rl": true,
-          "value": "nLBO1Zg7FqYTYcZ3",
           "mode": "list",
-          "cachedResultUrl": "/workflow/nLBO1Zg7FqYTYcZ3",
-          "cachedResultName": "HomeOps - UniFi Telemetry"
+          "value": "nLBO1Zg7FqYTYcZ3"
         },
         "workflowInputs": {
           "mappingMode": "defineBelow",
@@ -96,10 +92,8 @@
         "operation": "get",
         "dataTableId": {
           "__rl": true,
-          "value": "cHDPpIzBPcusO4uW",
-          "mode": "list",
-          "cachedResultName": "homeops_state",
-          "cachedResultUrl": "/projects/pTuvTrnO1Mdo4Z1z/datatables/cHDPpIzBPcusO4uW"
+          "mode": "name",
+          "value": "homeops_state"
         },
         "filters": {
           "conditions": [
@@ -137,10 +131,8 @@
         "operation": "update",
         "dataTableId": {
           "__rl": true,
-          "value": "cHDPpIzBPcusO4uW",
-          "mode": "list",
-          "cachedResultName": "homeops_state",
-          "cachedResultUrl": "/projects/pTuvTrnO1Mdo4Z1z/datatables/cHDPpIzBPcusO4uW"
+          "mode": "name",
+          "value": "homeops_state"
         },
         "filters": {
           "conditions": [
@@ -251,10 +243,8 @@
       "parameters": {
         "workflowId": {
           "__rl": true,
-          "value": "oKzVQvu4BZZLyF1c",
           "mode": "list",
-          "cachedResultUrl": "/workflow/oKzVQvu4BZZLyF1c",
-          "cachedResultName": "HomeOps - Internet Health"
+          "value": "oKzVQvu4BZZLyF1c"
         },
         "workflowInputs": {
           "mappingMode": "defineBelow",
@@ -294,7 +284,7 @@
     },
     {
       "parameters": {
-        "jsCode": "const start =\n  $('Record Execution Start').first().json;\n\nconst report =\n  $('Generate Unified Health Report').first().json;\n\nconst transitions =\n  $('Detect Incident Transitions').first().json;\n\nconst events = transitions.events ?? [];\n\nconst count = type =>\n  events.filter(event => event.event === type).length;\n\nconst notificationRequired =\n  transitions.notificationRequired === true;\n\nconst deliveryStatus = notificationRequired\n  ? \"QUEUED\"\n  : \"NOT_REQUIRED\";\n\nconst aiStatus = notificationRequired && events.some(\n  e => [\"NEW_INCIDENT\", \"STATUS_CHANGED\"].includes(e.event)\n)\n  ? \"DEFERRED\"\n  : \"NOT_REQUIRED\";\n\nreturn [{\n  json: {\n    executionId: start.executionId,\n\n    executionMode: start.executionMode,\n\n    timestamp: new Date().toISOString(),\n\n    durationMs: Date.now() - start.startedAtMs,\n\n    overallStatus: report.overallStatus ?? \"UNKNOWN\",\n\n    applicationStatus: report.applicationStatus ?? \"UNKNOWN\",\n\n    networkStatus: report.networkStatus ?? \"UNKNOWN\",\n\n    internetStatus: report.internetStatus ?? \"UNKNOWN\",\n\n    activeIncidents: transitions.activeIncidentCount ?? 0,\n\n    newIncidents: count(\"NEW_INCIDENT\"),\n\n    ongoingIncidents: count(\"ONGOING\"),\n\n    recoveredIncidents: count(\"RECOVERED\"),\n\n    changedIncidents: count(\"STATUS_CHANGED\"),\n\n    notificationRequired,\n\n    deliveryStatus,\n\n    aiStatus,\n\n    aiTokens: aiStatus === \"NOT_REQUIRED\"\n      ? 0\n      : null\n  }\n}];"
+        "jsCode": "const start =\n  $('Record Execution Start').first().json;\n\nconst report =\n  $('Generate Unified Health Report').first().json;\n\nconst transitions =\n  $('Detect Incident Transitions').first().json;\n\nconst events = transitions.events ?? [];\n\nconst count = type =>\n  events.filter(event => event.event === type).length;\n\nconst notificationRequired =\n  transitions.notificationRequired === true;\n\nconst aiRequired =\n  notificationRequired &&\n  events.some(\n    event => [\n      \"NEW_INCIDENT\",\n      \"STATUS_CHANGED\"\n    ].includes(event.event)\n  );\n\n// Component-level telemetry.\n\nconst applications = report.applications ?? {};\nconst network = report.network ?? {};\nconst internet = report.internet ?? {};\n\nconst applicationDetails = {\n\n  timestamp: applications.timestamp ?? null,\n\n  healthScore: applications.healthScore ?? null,\n\n  services: Array.isArray(applications.services)\n    ? applications.services.map(s => ({\n        service: s.service,\n        category: s.category,\n        criticality: s.criticality,\n        status: s.status,\n        statusCode: s.statusCode ?? null,\n        timestamp: s.timestamp ?? null,\n        responseTimeMs: s.responseTimeMs ?? null\n      }))\n    : null\n};\n\nconst networkDetails = {\n\n  timestamp: network.timestamp ?? null,\n\n  healthScore: network.healthScore ?? null,\n\n  inventoryComplete:\n    network.inventoryComplete ?? null,\n\n  devices: Array.isArray(network.devices)\n    ? network.devices.map(d => ({\n        name: d.name,\n        model: d.model,\n        state: d.state,\n        status: d.status,\n        firmware: d.firmware ?? null,\n\n        firmwareUpdatable:\n          d.firmwareUpdatable ?? null,\n\n        uptimeSeconds:\n          d.uptimeSeconds ?? null\n      }))\n    : null\n};\n\nconst internetDetails = {\n\n  timestamp: internet.timestamp ?? null,\n\n  probeDurationMs:\n    internet.probeDurationMs ?? null,\n\n  probes: Array.isArray(internet.probes)\n    ? internet.probes.map(p => ({\n        provider: p.provider,\n        status: p.status,\n        statusCode: p.statusCode ?? null,\n        timestamp: p.timestamp ?? null\n      }))\n    : null\n};\n\nreturn [{\n  json: {\n\n    executionId: start.executionId,\n\n    executionMode: start.executionMode,\n\n    timestamp: new Date().toISOString(),\n\n    durationMs: Date.now() - start.startedAtMs,\n\n    overallStatus: report.overallStatus ?? \"UNKNOWN\",\n\n    applicationStatus:\n      report.applicationStatus ?? \"UNKNOWN\",\n\n    networkStatus:\n      report.networkStatus ?? \"UNKNOWN\",\n\n    internetStatus:\n      report.internetStatus ?? \"UNKNOWN\",\n\n    activeIncidents:\n      transitions.activeIncidentCount ?? 0,\n\n    newIncidents: count(\"NEW_INCIDENT\"),\n\n    ongoingIncidents: count(\"ONGOING\"),\n\n    recoveredIncidents: count(\"RECOVERED\"),\n\n    changedIncidents: count(\"STATUS_CHANGED\"),\n\n    notificationRequired,\n\n    deliveryStatus: notificationRequired\n      ? \"QUEUED\"\n      : \"NOT_REQUIRED\",\n\n    aiStatus: aiRequired\n      ? \"DEFERRED\"\n      : \"NOT_REQUIRED\",\n\n    aiTokens: aiRequired ? null : 0,\n\n    applicationDetails:\n      JSON.stringify(applicationDetails),\n\n    networkDetails:\n      JSON.stringify(networkDetails),\n\n    internetDetails:\n      JSON.stringify(internetDetails)\n  }\n}];"
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -309,10 +299,8 @@
       "parameters": {
         "dataTableId": {
           "__rl": true,
-          "value": "gk4st4dWkb5WEKN3",
-          "mode": "list",
-          "cachedResultName": "homeops_executions",
-          "cachedResultUrl": "/projects/pTuvTrnO1Mdo4Z1z/datatables/gk4st4dWkb5WEKN3"
+          "mode": "name",
+          "value": "homeops_executions"
         },
         "columns": {
           "mappingMode": "autoMapInputData",
@@ -525,10 +513,8 @@
       "parameters": {
         "workflowId": {
           "__rl": true,
-          "value": "K1Xzo7ZHXDp1lRs4",
           "mode": "list",
-          "cachedResultUrl": "/workflow/K1Xzo7ZHXDp1lRs4",
-          "cachedResultName": "HomeOps - Queue Notification"
+          "value": "K1Xzo7ZHXDp1lRs4"
         },
         "workflowInputs": {
           "mappingMode": "defineBelow",
@@ -563,6 +549,24 @@
       ],
       "id": "653ba3a6-6d54-49f7-a90b-4c3ecf3541dd",
       "name": "Prepare State Commit"
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "homeops-run-now-api",
+        "authentication": "headerAuth",
+        "responseMode": "lastNode",
+        "responseData": "noData",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.3,
+      "position": [
+        -144,
+        -496
+      ],
+      "id": "cd06c2cc-7839-4658-b219-df329bfcc1c5",
+      "name": "On-Demand Execution API"
     }
   ],
   "connections": {
@@ -737,10 +741,20 @@
           }
         ]
       ]
+    },
+    "On-Demand Execution API": {
+      "main": [
+        [
+          {
+            "node": "Record Execution Start",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
     }
   },
   "settings": {
-    "executionOrder": "v1",
-    "binaryMode": "separate"
+    "executionOrder": "v1"
   }
 }
