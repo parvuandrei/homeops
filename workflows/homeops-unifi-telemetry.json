@@ -1,0 +1,157 @@
+{
+  "id": "nLBO1Zg7FqYTYcZ3",
+  "name": "HomeOps - UniFi Telemetry",
+  "active": false,
+  "nodes": [
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "id": "1776c2fb-8430-434c-9086-7a1f4f45b052",
+      "name": "When clicking ‘Execute workflow’"
+    },
+    {
+      "parameters": {
+        "url": "https://unifi.example.invalid/proxy/network/integration/v1/sites",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "allowUnauthorizedCerts": true
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        224,
+        0
+      ],
+      "id": "d47001bd-8d94-464f-9cb2-c813b77ae843",
+      "name": "Discover UniFi Sites"
+    },
+    {
+      "parameters": {
+        "fieldToSplitOut": "data",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1.1,
+      "position": [
+        448,
+        0
+      ],
+      "id": "c440adf9-29af-471c-9401-fccaf16685f6",
+      "name": "Extract UniFi Sites"
+    },
+    {
+      "parameters": {
+        "url": "={{ 'https://unifi.example.invalid/proxy/network/integration/v1/sites/' + $json.id + '/devices' }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "allowUnauthorizedCerts": true,
+          "timeout": 5000
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        672,
+        0
+      ],
+      "id": "75cbba0b-da51-4f1b-9ff6-0ad5cbdc5d82",
+      "name": "Retrieve Network Devices",
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "const response = $input.first().json;\n\n// Handle missing or invalid API data\nif (!Array.isArray(response.data)) {\n  return [{\n    json: {\n      timestamp: new Date().toISOString(),\n      overallStatus: \"UNKNOWN\",\n      reason: \"Unable to retrieve network inventory\",\n      devices: []\n    }\n  }];\n}\n\nconst devices = response.data.map(device => ({\n  name: device.name,\n  model: device.model,\n  state: device.state,\n  firmware: device.firmwareVersion,\n  status: device.state === \"ONLINE\" ? \"UP\"\n  : device.state === \"OFFLINE\" ? \"DOWN\"\n  : \"DEGRADED\"\n}));\n\nconst online = devices.filter(d => d.state === \"ONLINE\");\nconst offline = devices.filter(d => d.state === \"OFFLINE\");\nconst interrupted = devices.filter(\n  d => d.state === \"CONNECTION_INTERRUPTED\"\n);\nconst anomalies = devices.filter(d => d.state !== \"ONLINE\");\n\nconst total = devices.length;\nconst inventoryComplete = total === response.totalCount;\n\nlet overallStatus = \"HEALTHY\";\n\nif (!inventoryComplete || total === 0) {\n  overallStatus = \"UNKNOWN\";\n} else if (offline.length === total) {\n  overallStatus = \"DOWN\";\n} else if (anomalies.length > 0) {\n  overallStatus = \"DEGRADED\";\n}\n\nreturn [{\n  json: {\n    timestamp: new Date().toISOString(),\n    overallStatus,\n    healthScore: total > 0\n      ? Math.round((online.length / total) * 100)\n      : null,\n    inventoryComplete,\n    totalDevices: total,\n    onlineDevices: online.length,\n    offlineDevices: offline.length,\n    interruptedDevices: interrupted.length,\n    anomalies,\n    devices\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        896,
+        0
+      ],
+      "id": "b469475b-4d99-4129-820a-c5cce9b72fa8",
+      "name": "Generate Network Health Report"
+    },
+    {
+      "parameters": {
+        "inputSource": "passthrough"
+      },
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        0,
+        208
+      ],
+      "id": "b9319a37-ca1f-46e9-91c2-f16f18dec253",
+      "name": "When Executed by Another Workflow"
+    }
+  ],
+  "connections": {
+    "When clicking ‘Execute workflow’": {
+      "main": [
+        [
+          {
+            "node": "Discover UniFi Sites",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Discover UniFi Sites": {
+      "main": [
+        [
+          {
+            "node": "Extract UniFi Sites",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract UniFi Sites": {
+      "main": [
+        [
+          {
+            "node": "Retrieve Network Devices",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Retrieve Network Devices": {
+      "main": [
+        [
+          {
+            "node": "Generate Network Health Report",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "When Executed by Another Workflow": {
+      "main": [
+        [
+          {
+            "node": "Discover UniFi Sites",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  }
+}

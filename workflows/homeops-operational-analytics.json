@@ -1,0 +1,106 @@
+{
+  "id": "HBDQmqFWTLX3BY0V",
+  "name": "HomeOps - Operational Analytics",
+  "active": false,
+  "nodes": [
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        -624,
+        -16
+      ],
+      "id": "4a2aef55-7df9-42e4-a14d-f6ab87a8f62a",
+      "name": "When clicking ‘Execute workflow’"
+    },
+    {
+      "parameters": {
+        "jsCode": "const hours = 24;\nconst now = Date.now();\n\nreturn [{\n  json: {\n    periodHours: hours,\n\n    from: new Date(\n      now - hours * 60 * 60 * 1000\n    ).toISOString(),\n\n    to: new Date(now).toISOString(),\n\n    executionMode: \"ALL\"\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -400,
+        -16
+      ],
+      "id": "4035d6ec-4c88-4f9e-8d8e-2f2552f7835b",
+      "name": "Define Reporting Window"
+    },
+    {
+      "parameters": {
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "value": "gk4st4dWkb5WEKN3",
+          "mode": "list",
+          "cachedResultName": "homeops_executions",
+          "cachedResultUrl": "/projects/pTuvTrnO1Mdo4Z1z/datatables/gk4st4dWkb5WEKN3"
+        },
+        "matchType": "allConditions",
+        "returnAll": true
+      },
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        -176,
+        -16
+      ],
+      "id": "8ce72518-4653-4871-ae33-1f33eb869875",
+      "name": "Retrieve Execution History",
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "jsCode": "const config =\n  $('Define Reporting Window').first().json;\n\nconst from = Date.parse(config.from);\nconst to = Date.parse(config.to);\n\n// Select executions within the reporting window.\nconst matching = $input.all()\n  .map(item => item.json)\n  .filter(row => {\n\n    const timestamp = Date.parse(row.timestamp);\n\n    return row.executionId &&\n      timestamp >= from &&\n      timestamp <= to &&\n      (\n        config.executionMode === \"ALL\" ||\n        row.executionMode === config.executionMode\n      );\n  });\n\n// Deduplicate executions by execution ID.\nconst executions = Array.from(\n  new Map(\n    matching.map(row => [row.executionId, row])\n  ).values()\n);\n\nconst total = executions.length;\n\nconst sum = field =>\n  executions.reduce(\n    (total, row) => total + (Number(row[field]) || 0),\n    0\n  );\n\nconst count = predicate =>\n  executions.filter(predicate).length;\n\nconst percentage = (value, denominator) =>\n  denominator > 0\n    ? Number((value / denominator * 100).toFixed(2))\n    : null;\n\n// Execution performance.\nconst durations = executions\n  .map(row => row.durationMs)\n  .filter(value =>\n    typeof value === \"number\" && value >= 0\n  )\n  .sort((a, b) => a - b);\n\nconst averageDuration = durations.length\n  ? Math.round(\n      durations.reduce((a, b) => a + b, 0) /\n      durations.length\n    )\n  : null;\n\nconst p95Duration = durations.length\n  ? durations[\n      Math.ceil(durations.length * 0.95) - 1\n    ]\n  : null;\n\n// Infrastructure status.\nconst infrastructureStatuses = {};\n\nfor (const row of executions) {\n\n  const status = row.overallStatus ?? \"UNKNOWN\";\n\n  infrastructureStatuses[status] =\n    (infrastructureStatuses[status] ?? 0) + 1;\n}\n\n// Notification activity.\nconst notificationCycles = count(\n  row => row.notificationRequired === true\n);\n\nconst suppressedCycles = count(\n  row =>\n    row.ongoingIncidents > 0 &&\n    row.notificationRequired === false\n);\n\nconst dispatchAttempts = count(\n  row => [\"ATTEMPTED\", \"ERROR_REPORTED\"]\n    .includes(row.deliveryStatus)\n);\n\n// AI activity.\nconst aiAvailable = count(\n  row => row.aiStatus === \"AVAILABLE\"\n);\n\nconst aiUnavailable = count(\n  row => row.aiStatus === \"UNAVAILABLE\"\n);\n\nconst aiSkipped = count(\n  row => row.aiStatus === \"NOT_REQUIRED\"\n);\n\nconst aiInvocations = aiAvailable + aiUnavailable;\n\nconst unknownTokenUsage = count(\n  row =>\n    row.aiStatus !== \"NOT_REQUIRED\" &&\n    row.aiTokens == null\n);\n\nreturn [{\n  json: {\n\n    generatedAt: new Date().toISOString(),\n\n    reportStatus: total > 0\n      ? \"AVAILABLE\"\n      : \"NO_DATA\",\n\n    reportingWindow: config,\n\n    executionMetrics: {\n\n      recordedExecutions: total,\n\n      manualExecutions: count(\n        row => row.executionMode === \"test\"\n      ),\n\n      productionExecutions: count(\n        row => row.executionMode === \"production\"\n      ),\n\n      averageDurationMs: averageDuration,\n\n      p95DurationMs: p95Duration,\n\n      maxDurationMs: durations.length\n        ? durations[durations.length - 1]\n        : null\n    },\n\n    infrastructureMetrics: {\n\n      statusDistribution:\n        infrastructureStatuses,\n\n      healthySamplePercentage: percentage(\n        infrastructureStatuses.HEALTHY ?? 0,\n        total\n      )\n    },\n\n    incidentMetrics: {\n\n      newIncidents: sum(\"newIncidents\"),\n\n      recoveredIncidents: sum(\"recoveredIncidents\"),\n\n      changedIncidents: sum(\"changedIncidents\"),\n\n      ongoingIncidentObservations:\n        sum(\"ongoingIncidents\")\n    },\n\n    notificationMetrics: {\n\n      cyclesRequiringNotification:\n        notificationCycles,\n\n      suppressedOngoingAlertCycles:\n        suppressedCycles,\n\n      dispatchAttempts,\n\n      dispatchErrorsReported: count(\n        row => row.deliveryStatus === \"ERROR_REPORTED\"\n      )\n    },\n\n    aiMetrics: {\n\n      diagnosticInvocations: aiInvocations,\n\n      successfulDiagnostics: aiAvailable,\n\n      unavailableDiagnostics: aiUnavailable,\n\n      skippedDiagnostics: aiSkipped,\n\n      invocationPercentage: percentage(\n        aiInvocations,\n        total\n      ),\n\n      aiAvoidancePercentage: percentage(\n        aiSkipped,\n        total\n      ),\n\n      knownTotalTokens: sum(\"aiTokens\"),\n\n      executionsWithUnknownTokenUsage:\n        unknownTokenUsage,\n\n      diagnosticAvailabilityPercentage:\n        percentage(aiAvailable, aiInvocations)\n    }\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        48,
+        -16
+      ],
+      "id": "e49d61bc-d6ad-4dba-9b2e-465659bc0844",
+      "name": "Calculate Operational KPIs"
+    }
+  ],
+  "connections": {
+    "When clicking ‘Execute workflow’": {
+      "main": [
+        [
+          {
+            "node": "Define Reporting Window",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Define Reporting Window": {
+      "main": [
+        [
+          {
+            "node": "Retrieve Execution History",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Retrieve Execution History": {
+      "main": [
+        [
+          {
+            "node": "Calculate Operational KPIs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  }
+}

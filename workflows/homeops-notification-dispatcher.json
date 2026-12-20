@@ -1,0 +1,315 @@
+{
+  "id": "mcTuB1tWPsjttTNP",
+  "name": "HomeOps - Notification Dispatcher",
+  "active": false,
+  "nodes": [
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        -352,
+        -112
+      ],
+      "id": "37f32064-30dc-4898-8c82-8b246bd0a61c",
+      "name": "When clicking ‘Execute workflow’"
+    },
+    {
+      "parameters": {
+        "jsCode": "return [{\n  json: {\n    overallStatus: \"DEGRADED\",\n    activeIncidentCount: 1,\n    notifications: [\n      {\n        event: \"NEW_INCIDENT\",\n        name: \"Mealie\",\n        category: \"Application\",\n        status: \"DOWN\"\n      }\n    ]\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -128,
+        -112
+      ],
+      "id": "35361955-7d8d-4d47-8259-ef3d34202c47",
+      "name": "Generate Test Notification"
+    },
+    {
+      "parameters": {
+        "jsCode": "const report = $input.first().json;\n\nconst icons = {\n  NEW_INCIDENT: \"🔴\",\n  STATUS_CHANGED: \"🟠\",\n  RECOVERED: \"🟢\"\n};\n\nconst events = report.notifications.map(e =>\n  `${icons[e.event] || \"ℹ️\"} ${e.event.replace(/_/g, \" \")}\\n` +\n  `Service: ${e.name}\\n` +\n  `Category: ${e.category}\\n` +\n  `Status: ${e.status}`\n).join(\"\\n\\n\");\n\nreturn [{\n  json: {\n    subject: `HomeOps Alert - ${report.overallStatus}`,\n    message:\n      \"🏠 HomeOps Alert\\n\\n\" +\n      events +\n      \"\\n\\nInfrastructure: \" + report.overallStatus +\n      \"\\nActive incidents: \" + report.activeIncidentCount,\n    timestamp: new Date().toISOString()\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        96,
+        -112
+      ],
+      "id": "9e3ece1c-42f5-414a-ba03-fdbb1c1360bb",
+      "name": "Format Notification"
+    },
+    {
+      "parameters": {
+        "chatId": "YOUR_TELEGRAM_CHAT_ID",
+        "text": "={{ $json.telegramMessage }}",
+        "additionalFields": {
+          "appendAttribution": false,
+          "disable_notification": false,
+          "parse_mode": "HTML"
+        }
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        736,
+        -240
+      ],
+      "id": "b8c66665-1152-43b6-9221-b73690180ea6",
+      "name": "Send Telegram Alert",
+      "webhookId": "58e2e930-f3b1-4054-ba8f-bd1133670ecc",
+      "alwaysOutputData": true,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "inputSource": "passthrough"
+      },
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        -352,
+        96
+      ],
+      "id": "563e2ef7-bf44-46d7-88bb-8c1a9905cf27",
+      "name": "Receive Notification Request"
+    },
+    {
+      "parameters": {
+        "jsCode": "const formatted = $input.first().json;\n\n// Get the original notification payload.\nconst request = $('Receive Notification Request').isExecuted\n  ? $('Receive Notification Request').first().json\n  : $('Generate Test Notification').first().json;\n\nconst diagnostics = request.diagnostics ?? {};\n\nlet message = formatted.message ?? \"\";\n\n// Append AI analysis when available.\nif (diagnostics.diagnosticStatus === \"AVAILABLE\") {\n\n  message +=\n    \"\\n\\n━━━━━━━━━━━━━━━━━━━━\\n\" +\n    \"🧠 AI DIAGNOSTICS\\n\" +\n    \"━━━━━━━━━━━━━━━━━━━━\\n\\n\" +\n    diagnostics.analysis;\n\n}\n\n// Explicitly report AI unavailability.\nelse if (\n  diagnostics.diagnosticStatus === \"UNAVAILABLE\"\n) {\n\n  message +=\n    \"\\n\\n🧠 AI DIAGNOSTICS\\n\" +\n    \"AI diagnostics unavailable. \" +\n    \"Review deterministic monitoring results.\";\n\n}\n\n// Recovery notifications remain unchanged.\n\n// Keep Telegram messages within a conservative length.\nconst telegramText = message.length > 3600\n  ? message.slice(0, 3600) +\n    \"\\n\\n[Truncated - see email for full report]\"\n  : message;\n\n// Escape text for Telegram HTML parse mode.\nconst telegramMessage = telegramText\n  .replace(/&/g, \"&amp;\")\n  .replace(/</g, \"&lt;\")\n  .replace(/>/g, \"&gt;\");\n\nreturn [{\n  json: {\n    ...formatted,\n    message,\n    telegramMessage,\n    diagnostics,\n\n    deliveryChannels: Array.isArray(\n      request.deliveryChannels\n    )\n      ? request.deliveryChannels\n      : [\"TELEGRAM\", \"GMAIL\"]\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        320,
+        -112
+      ],
+      "id": "4ebcc7d6-8115-48f8-a370-003b1b59d938",
+      "name": "Enrich Notification"
+    },
+    {
+      "parameters": {
+        "sendTo": "operator@example.invalid",
+        "subject": "={{ $('Enrich Notification').first().json.subject }}",
+        "emailType": "text",
+        "message": "={{ $('Enrich Notification').first().json.message }}",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        1120,
+        -240
+      ],
+      "id": "236bc4b9-a7cd-42b9-a652-7f15a090ac4b",
+      "name": "Send Gmail Alert",
+      "webhookId": "8c8d2667-f4f3-4eeb-a9e7-b1dba7484417",
+      "alwaysOutputData": true,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "const channels =\n  $('Enrich Notification').first().json.deliveryChannels;\n\n// Determine the outcome of an individual channel.\nfunction evaluateChannel(nodeName, channel) {\n\n  if (!channels.includes(channel)) {\n    return {\n      status: \"SKIPPED\",\n      messageId: null\n    };\n  }\n\n  if (!$(nodeName).isExecuted) {\n    return {\n      status: \"UNKNOWN\",\n      messageId: null\n    };\n  }\n\n  const result = $(nodeName).first().json;\n\n  const messageId = channel === \"TELEGRAM\"\n    ? result.result?.message_id ??\n      result.message_id ??\n      null\n    : result.id ??\n      result.result?.id ??\n      null;\n\n  const hasError = Boolean(\n    result.error ||\n    result.errorMessage ||\n    result.ok === false\n  );\n\n  if (hasError) {\n\n    const errorText = JSON.stringify(result);\n\n    const definitiveRejection =\n      /bad request|chat not found|invalid recipient|invalid email|invalid argument|invalid address|unauthorized|forbidden|too many requests|rate limit/i\n        .test(errorText);\n\n    return {\n      status: definitiveRejection\n        ? \"FAILED\"\n        : \"UNKNOWN\",\n\n      messageId: null\n    };\n  }\n\n  return {\n    status: messageId !== null\n      ? \"ACCEPTED\"\n      : \"UNKNOWN\",\n\n    messageId\n  };\n}\n\nconst telegram = evaluateChannel(\n  \"Send Telegram Alert\",\n  \"TELEGRAM\"\n);\n\nconst gmail = evaluateChannel(\n  \"Send Gmail Alert\",\n  \"GMAIL\"\n);\n\nconst results = {\n  TELEGRAM: telegram,\n  GMAIL: gmail\n};\n\nconst requested = channels.map(\n  channel => results[channel]\n).filter(Boolean);\n\nconst accepted = requested.filter(\n  result => result.status === \"ACCEPTED\"\n).length;\n\nconst failed = requested.filter(\n  result => result.status === \"FAILED\"\n).length;\n\nlet deliveryStatus;\n\nif (requested.length === 0) {\n\n  deliveryStatus = \"NOT_REQUIRED\";\n\n} else if (accepted === requested.length) {\n\n  deliveryStatus = \"ACCEPTED\";\n\n} else if (accepted > 0) {\n\n  deliveryStatus = \"PARTIAL\";\n\n} else if (failed === requested.length) {\n\n  deliveryStatus = \"FAILED\";\n\n} else {\n\n  deliveryStatus = \"UNCONFIRMED\";\n}\n\nconst retryChannels = channels.filter(\n  channel => results[channel]?.status === \"FAILED\"\n);\n\nconst manualReviewChannels = channels.filter(\n  channel => results[channel]?.status === \"UNKNOWN\"\n);\n\nreturn [{\n  json: {\n\n    timestamp: new Date().toISOString(),\n\n    deliveryStatus,\n\n    telegram,\n\n    gmail,\n\n    retryRequired: retryChannels.length > 0,\n\n    retryChannels,\n\n    manualReviewRequired:\n      manualReviewChannels.length > 0,\n\n    manualReviewChannels\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1296,
+        -80
+      ],
+      "id": "80046289-9df5-4d28-9bc9-dd43c7dc82bb",
+      "name": "Generate Delivery Report",
+      "alwaysOutputData": false
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "2bf66f4f-ad99-408f-8b8a-0473753f557d",
+              "leftValue": "={{ $('Enrich Notification').first().json.deliveryChannels.includes('TELEGRAM') }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        544,
+        -112
+      ],
+      "id": "ba0f3360-7f99-4fd5-ba2d-cdbb815a27e3",
+      "name": "Telegram Required?"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "516d9003-19dd-4c78-95ea-10ab6fe51748",
+              "leftValue": "={{ $('Enrich Notification').first().json.deliveryChannels.includes('GMAIL') }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        912,
+        -96
+      ],
+      "id": "100e9d09-a552-4bc9-8145-ebeedf787b27",
+      "name": "Gmail Required?"
+    }
+  ],
+  "connections": {
+    "When clicking ‘Execute workflow’": {
+      "main": [
+        [
+          {
+            "node": "Generate Test Notification",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Generate Test Notification": {
+      "main": [
+        [
+          {
+            "node": "Format Notification",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format Notification": {
+      "main": [
+        [
+          {
+            "node": "Enrich Notification",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send Telegram Alert": {
+      "main": [
+        [
+          {
+            "node": "Gmail Required?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Receive Notification Request": {
+      "main": [
+        [
+          {
+            "node": "Format Notification",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Enrich Notification": {
+      "main": [
+        [
+          {
+            "node": "Telegram Required?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send Gmail Alert": {
+      "main": [
+        [
+          {
+            "node": "Generate Delivery Report",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Telegram Required?": {
+      "main": [
+        [
+          {
+            "node": "Send Telegram Alert",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Gmail Required?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gmail Required?": {
+      "main": [
+        [
+          {
+            "node": "Send Gmail Alert",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Generate Delivery Report",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  }
+}

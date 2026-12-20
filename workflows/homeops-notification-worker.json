@@ -1,0 +1,719 @@
+{
+  "id": "9wjQ8JOBDPgSUxaE",
+  "name": "HomeOps - Notification Worker",
+  "active": false,
+  "nodes": [
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        -560,
+        0
+      ],
+      "id": "6917e088-7246-4c4f-842f-7efa2002c8dd",
+      "name": "When clicking ‘Execute workflow’"
+    },
+    {
+      "parameters": {
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "value": "u4l4LeqrUlmmnWwp",
+          "mode": "list",
+          "cachedResultName": "homeops_outbox",
+          "cachedResultUrl": "/projects/pTuvTrnO1Mdo4Z1z/datatables/u4l4LeqrUlmmnWwp"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "status",
+              "keyValue": "PENDING"
+            },
+            {
+              "keyName": "source",
+              "keyValue": "ORCHESTRATOR"
+            }
+          ]
+        },
+        "limit": 1,
+        "orderBy": true,
+        "orderByColumn": "id",
+        "orderByDirection": "ASC"
+      },
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        -336,
+        0
+      ],
+      "id": "d66c6d49-1f85-4b9a-84f2-5324105c4247",
+      "name": "Retrieve Pending Notification",
+      "alwaysOutputData": false
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "dataTableId": {
+          "__rl": true,
+          "value": "u4l4LeqrUlmmnWwp",
+          "mode": "list",
+          "cachedResultName": "homeops_outbox",
+          "cachedResultUrl": "/projects/pTuvTrnO1Mdo4Z1z/datatables/u4l4LeqrUlmmnWwp"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyValue": "={{ $json.id }}"
+            },
+            {
+              "keyName": "status",
+              "keyValue": "PENDING"
+            }
+          ]
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "status": "PROCESSING",
+            "attempts": "={{ Number($json.attempts ?? 0) + 1 }}",
+            "lastAttemptAt": "={{ new Date().toISOString() }}",
+            "leaseUntil": "={{ new Date(Date.now() + 10 * 60 * 1000).toISOString() }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "outboxKey",
+              "displayName": "outboxKey",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": true
+            },
+            {
+              "id": "source",
+              "displayName": "source",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": true
+            },
+            {
+              "id": "payload",
+              "displayName": "payload",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": true
+            },
+            {
+              "id": "status",
+              "displayName": "status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "telegramStatus",
+              "displayName": "telegramStatus",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": true
+            },
+            {
+              "id": "gmailStatus",
+              "displayName": "gmailStatus",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": true
+            },
+            {
+              "id": "attempts",
+              "displayName": "attempts",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "nextAttemptAt",
+              "displayName": "nextAttemptAt",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": true
+            },
+            {
+              "id": "lastAttemptAt",
+              "displayName": "lastAttemptAt",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "lastError",
+              "displayName": "lastError",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": true
+            },
+            {
+              "id": "telegramMessageId",
+              "displayName": "telegramMessageId",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": true
+            },
+            {
+              "id": "gmailMessageId",
+              "displayName": "gmailMessageId",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": true
+            },
+            {
+              "id": "leaseUntil",
+              "displayName": "leaseUntil",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        -112,
+        0
+      ],
+      "id": "71bd1110-f068-4f35-a701-80f972eddeac",
+      "name": "Claim Notification"
+    },
+    {
+      "parameters": {
+        "jsCode": "const row =\n  $('Retrieve Pending Notification').first().json;\n\nconst payload = JSON.parse(row.payload);\n\nconst notification = payload.notification;\n\nif (!notification) {\n  throw new Error(\"Missing notification payload\");\n}\n\nconst events = notification.events ?? [];\n\nconst aiRequired = events.some(\n  event => [\n    \"NEW_INCIDENT\",\n    \"STATUS_CHANGED\"\n  ].includes(event.event)\n);\n\nreturn [{\n  json: {\n\n    outboxId: row.id,\n\n    outboxKey: row.outboxKey,\n\n    attempts: Number(row.attempts ?? 0) + 1,\n\n    notification,\n\n    report: payload.report ?? {},\n\n    aiRequired\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        64,
+        0
+      ],
+      "id": "e3cea379-e7d9-4529-a406-3c652e749ef7",
+      "name": "Prepare Worker Request"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "3d5a03e4-5393-4ced-9aa0-68beb3141f10",
+              "leftValue": "={{ $json.aiRequired }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        288,
+        0
+      ],
+      "id": "ddee023d-6a0a-4e65-af7f-a9174afded76",
+      "name": "AI Diagnostics Required?"
+    },
+    {
+      "parameters": {
+        "jsCode": "return [{\n  json: $input.first().json.report\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        512,
+        -96
+      ],
+      "id": "8a969814-7f8e-49c9-9e15-9ea3e6328955",
+      "name": "Prepare AI Evidence"
+    },
+    {
+      "parameters": {
+        "jsCode": "const request =\n  $('Prepare Worker Request').first().json;\n\nconst result = $input.first().json;\n\nlet diagnostics = {\n  diagnosticStatus: \"NOT_REQUIRED\",\n  analysis: null,\n  model: null,\n  tokenUsage: null\n};\n\nif (request.aiRequired) {\n\n  const available =\n    result.diagnosticStatus === \"AVAILABLE\" &&\n    typeof result.analysis === \"string\" &&\n    result.analysis.trim().length > 0;\n\n  diagnostics = {\n\n    diagnosticStatus: available\n      ? \"AVAILABLE\"\n      : \"UNAVAILABLE\",\n\n    analysis: available\n      ? result.analysis\n      : \"AI diagnostics unavailable. Review deterministic monitoring results.\",\n\n    model: result.model ?? null,\n\n    tokenUsage: result.tokenUsage ?? null\n  };\n}\n\nreturn [{\n  json: {\n    ...request.notification,\n    diagnostics\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1008,
+        16
+      ],
+      "id": "66c5d4e4-401e-4f75-afa5-a95b5802ed1d",
+      "name": "Attach Worker Diagnostics"
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "33QDn3Dd86teYv7x",
+          "mode": "list",
+          "cachedResultUrl": "/workflow/33QDn3Dd86teYv7x",
+          "cachedResultName": "HomeOps - AI Incident Diagnostics"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {},
+          "matchingColumns": [],
+          "schema": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.4,
+      "position": [
+        736,
+        -96
+      ],
+      "id": "403af0be-9709-4ae6-aa6d-23bb96c0dbb1",
+      "name": "Collect AI Diagnostics",
+      "alwaysOutputData": true,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "mcTuB1tWPsjttTNP",
+          "mode": "list",
+          "cachedResultUrl": "/workflow/mcTuB1tWPsjttTNP",
+          "cachedResultName": "HomeOps - Notification Dispatcher"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {},
+          "matchingColumns": [],
+          "schema": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.4,
+      "position": [
+        1232,
+        16
+      ],
+      "id": "a791dcf1-8070-4bb7-a4e0-988d51359b1e",
+      "name": "Dispatch Notifications",
+      "alwaysOutputData": true,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "const request =\n  $('Prepare Worker Request').first().json;\n\nconst notification =\n  $('Attach Worker Diagnostics').first().json;\n\nconst result = $input.first().json;\n\nconst telegramStatus =\n  result.telegram?.status ?? \"UNKNOWN\";\n\nconst gmailStatus =\n  result.gmail?.status ?? \"UNKNOWN\";\n\nconst completed =\n  telegramStatus === \"ACCEPTED\" &&\n  gmailStatus === \"ACCEPTED\";\n\nreturn [{\n  json: {\n\n    outboxId: request.outboxId,\n\n    outboxKey: request.outboxKey,\n\n    status: completed\n      ? \"COMPLETED\"\n      : \"RETRY\",\n\n    telegramStatus,\n\n    gmailStatus,\n\n    telegramMessageId: String(\n      result.telegram?.messageId ?? \"\"\n    ),\n\n    gmailMessageId: String(\n      result.gmail?.messageId ?? \"\"\n    ),\n\n    attempts: request.attempts,\n\n    nextAttemptAt: completed\n      ? \"\"\n      : new Date(\n          Date.now() + 5 * 60 * 1000\n        ).toISOString(),\n\n    lastError: completed\n      ? \"\"\n      : \"Delivery incomplete. Check channel status.\",\n\n    leaseUntil: \"\",\n\n    payload: JSON.stringify({\n      notification,\n      report: request.report\n    })\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1456,
+        16
+      ],
+      "id": "35098ee0-a283-4a3e-bb33-febdf6aa6f33",
+      "name": "Generate Worker Result"
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "dataTableId": {
+          "__rl": true,
+          "value": "u4l4LeqrUlmmnWwp",
+          "mode": "list",
+          "cachedResultName": "homeops_outbox",
+          "cachedResultUrl": "/projects/pTuvTrnO1Mdo4Z1z/datatables/u4l4LeqrUlmmnWwp"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyValue": "={{ $json.outboxId }}"
+            },
+            {
+              "keyName": "status",
+              "keyValue": "PROCESSING"
+            }
+          ]
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "status": "={{ $json.status }}",
+            "telegramStatus": "={{ $json.telegramStatus }}",
+            "gmailStatus": "={{ $json.gmailStatus }}",
+            "telegramMessageId": "={{ $json.telegramMessageId }}",
+            "gmailMessageId": "={{ $json.gmailMessageId }}",
+            "attempts": "={{ $json.attempts }}",
+            "nextAttemptAt": "={{ $json.nextAttemptAt }}",
+            "lastError": "={{ $json.lastError }}",
+            "leaseUntil": "={{ $json.leaseUntil }}",
+            "payload": "={{ $json.payload }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "outboxKey",
+              "displayName": "outboxKey",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": true
+            },
+            {
+              "id": "source",
+              "displayName": "source",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": true
+            },
+            {
+              "id": "payload",
+              "displayName": "payload",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "status",
+              "displayName": "status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "telegramStatus",
+              "displayName": "telegramStatus",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "gmailStatus",
+              "displayName": "gmailStatus",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "attempts",
+              "displayName": "attempts",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "nextAttemptAt",
+              "displayName": "nextAttemptAt",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "lastAttemptAt",
+              "displayName": "lastAttemptAt",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": true
+            },
+            {
+              "id": "lastError",
+              "displayName": "lastError",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "telegramMessageId",
+              "displayName": "telegramMessageId",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "gmailMessageId",
+              "displayName": "gmailMessageId",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "leaseUntil",
+              "displayName": "leaseUntil",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1680,
+        16
+      ],
+      "id": "34f30df0-2736-44f9-8a89-c87d80d50e3d",
+      "name": "Persist Delivery Result"
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "seconds"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.4,
+      "position": [
+        -560,
+        -176
+      ],
+      "id": "5e0c893c-b95f-4b15-85a4-8253f87e2218",
+      "name": "Schedule Trigger"
+    }
+  ],
+  "connections": {
+    "When clicking ‘Execute workflow’": {
+      "main": [
+        [
+          {
+            "node": "Retrieve Pending Notification",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Retrieve Pending Notification": {
+      "main": [
+        [
+          {
+            "node": "Claim Notification",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Claim Notification": {
+      "main": [
+        [
+          {
+            "node": "Prepare Worker Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Worker Request": {
+      "main": [
+        [
+          {
+            "node": "AI Diagnostics Required?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Diagnostics Required?": {
+      "main": [
+        [
+          {
+            "node": "Prepare AI Evidence",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Attach Worker Diagnostics",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare AI Evidence": {
+      "main": [
+        [
+          {
+            "node": "Collect AI Diagnostics",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Collect AI Diagnostics": {
+      "main": [
+        [
+          {
+            "node": "Attach Worker Diagnostics",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Attach Worker Diagnostics": {
+      "main": [
+        [
+          {
+            "node": "Dispatch Notifications",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Dispatch Notifications": {
+      "main": [
+        [
+          {
+            "node": "Generate Worker Result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Generate Worker Result": {
+      "main": [
+        [
+          {
+            "node": "Persist Delivery Result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Schedule Trigger": {
+      "main": [
+        [
+          {
+            "node": "Retrieve Pending Notification",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  }
+}

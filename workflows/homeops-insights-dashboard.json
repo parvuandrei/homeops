@@ -1,0 +1,216 @@
+{
+  "id": "8IIBUR8DeLb0rf6U",
+  "name": "HomeOps - Insights Dashboard",
+  "active": false,
+  "nodes": [
+    {
+      "parameters": {
+        "jsCode": "const hours = 24;\nconst now = Date.now();\n\nreturn [{\n  json: {\n    periodHours: hours,\n\n    from: new Date(\n      now - hours * 60 * 60 * 1000\n    ).toISOString(),\n\n    to: new Date(now).toISOString(),\n\n    executionMode: \"production\"\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -656,
+        -16
+      ],
+      "id": "4382602d-31a8-46ba-9cf8-94216945aa4f",
+      "name": "Define Reporting Window"
+    },
+    {
+      "parameters": {
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "value": "gk4st4dWkb5WEKN3",
+          "mode": "list",
+          "cachedResultName": "homeops_executions",
+          "cachedResultUrl": "/projects/pTuvTrnO1Mdo4Z1z/datatables/gk4st4dWkb5WEKN3"
+        },
+        "matchType": "allConditions",
+        "returnAll": true
+      },
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        -432,
+        -16
+      ],
+      "id": "f71153ed-3f46-4d54-814f-ea481e4b120f",
+      "name": "Retrieve Execution History",
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "jsCode": "const config =\n  $('Define Reporting Window').first().json;\n\nconst from = Date.parse(config.from);\nconst to = Date.parse(config.to);\n\n// Select executions within the reporting window.\nconst matching = $input.all()\n  .map(item => item.json)\n  .filter(row => {\n\n    const timestamp = Date.parse(row.timestamp);\n\n    return row.executionId &&\n      timestamp >= from &&\n      timestamp <= to &&\n      (\n        config.executionMode === \"ALL\" ||\n        row.executionMode === config.executionMode\n      );\n  });\n\n// Deduplicate executions by execution ID.\nconst executions = Array.from(\n  new Map(\n    matching.map(row => [row.executionId, row])\n  ).values()\n);\n\nconst total = executions.length;\n\nconst sum = field =>\n  executions.reduce(\n    (total, row) => total + (Number(row[field]) || 0),\n    0\n  );\n\nconst count = predicate =>\n  executions.filter(predicate).length;\n\nconst percentage = (value, denominator) =>\n  denominator > 0\n    ? Number((value / denominator * 100).toFixed(2))\n    : null;\n\n// Execution performance.\nconst durations = executions\n  .map(row => row.durationMs)\n  .filter(value =>\n    typeof value === \"number\" && value >= 0\n  )\n  .sort((a, b) => a - b);\n\nconst averageDuration = durations.length\n  ? Math.round(\n      durations.reduce((a, b) => a + b, 0) /\n      durations.length\n    )\n  : null;\n\nconst p95Duration = durations.length\n  ? durations[\n      Math.ceil(durations.length * 0.95) - 1\n    ]\n  : null;\n\n// Infrastructure status.\nconst infrastructureStatuses = {};\n\nfor (const row of executions) {\n\n  const status = row.overallStatus ?? \"UNKNOWN\";\n\n  infrastructureStatuses[status] =\n    (infrastructureStatuses[status] ?? 0) + 1;\n}\n\n// Notification activity.\nconst notificationCycles = count(\n  row => row.notificationRequired === true\n);\n\nconst suppressedCycles = count(\n  row =>\n    row.ongoingIncidents > 0 &&\n    row.notificationRequired === false\n);\n\nconst dispatchAttempts = count(\n  row => [\"ATTEMPTED\", \"ERROR_REPORTED\"]\n    .includes(row.deliveryStatus)\n);\n\n// AI activity.\nconst aiAvailable = count(\n  row => row.aiStatus === \"AVAILABLE\"\n);\n\nconst aiUnavailable = count(\n  row => row.aiStatus === \"UNAVAILABLE\"\n);\n\nconst aiSkipped = count(\n  row => row.aiStatus === \"NOT_REQUIRED\"\n);\n\nconst aiInvocations = aiAvailable + aiUnavailable;\n\nconst unknownTokenUsage = count(\n  row =>\n    row.aiStatus !== \"NOT_REQUIRED\" &&\n    row.aiTokens == null\n);\n\nreturn [{\n  json: {\n\n    generatedAt: new Date().toISOString(),\n\n    reportStatus: total > 0\n      ? \"AVAILABLE\"\n      : \"NO_DATA\",\n\n    reportingWindow: config,\n\n    executionMetrics: {\n\n      recordedExecutions: total,\n\n      manualExecutions: count(\n        row => row.executionMode === \"test\"\n      ),\n\n      productionExecutions: count(\n        row => row.executionMode === \"production\"\n      ),\n\n      averageDurationMs: averageDuration,\n\n      p95DurationMs: p95Duration,\n\n      maxDurationMs: durations.length\n        ? durations[durations.length - 1]\n        : null\n    },\n\n    infrastructureMetrics: {\n\n      statusDistribution:\n        infrastructureStatuses,\n\n      healthySamplePercentage: percentage(\n        infrastructureStatuses.HEALTHY ?? 0,\n        total\n      )\n    },\n\n    incidentMetrics: {\n\n      newIncidents: sum(\"newIncidents\"),\n\n      recoveredIncidents: sum(\"recoveredIncidents\"),\n\n      changedIncidents: sum(\"changedIncidents\"),\n\n      ongoingIncidentObservations:\n        sum(\"ongoingIncidents\")\n    },\n\n    notificationMetrics: {\n\n      cyclesRequiringNotification:\n        notificationCycles,\n\n      suppressedOngoingAlertCycles:\n        suppressedCycles,\n\n      dispatchAttempts,\n\n      dispatchErrorsReported: count(\n        row => row.deliveryStatus === \"ERROR_REPORTED\"\n      )\n    },\n\n    aiMetrics: {\n\n      diagnosticInvocations: aiInvocations,\n\n      successfulDiagnostics: aiAvailable,\n\n      unavailableDiagnostics: aiUnavailable,\n\n      skippedDiagnostics: aiSkipped,\n\n      invocationPercentage: percentage(\n        aiInvocations,\n        total\n      ),\n\n      aiAvoidancePercentage: percentage(\n        aiSkipped,\n        total\n      ),\n\n      knownTotalTokens: sum(\"aiTokens\"),\n\n      executionsWithUnknownTokenUsage:\n        unknownTokenUsage,\n\n      diagnosticAvailabilityPercentage:\n        percentage(aiAvailable, aiInvocations)\n    }\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -208,
+        -16
+      ],
+      "id": "1a95eaf6-02f8-4d7f-b71a-6fca121e560f",
+      "name": "Calculate Operational KPIs"
+    },
+    {
+      "parameters": {
+        "path": "homeops-insights",
+        "authentication": "n8nOAuth2",
+        "responseMode": "responseNode",
+        "options": {
+          "oauthClient": "auto"
+        }
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.3,
+      "position": [
+        -880,
+        -16
+      ],
+      "id": "77d1296c-7f3f-4a96-8e80-8b6eb4ebed91",
+      "name": "Dashboard Request",
+      "webhookId": "0ba90c74-4896-4555-8373-736446b00ff3"
+    },
+    {
+      "parameters": {
+        "jsCode": "const config = $('Define Reporting Window').first().json;\nconst kpi = $('Calculate Operational KPIs').first().json;\n\nconst from = Date.parse(config.from);\nconst to = Date.parse(config.to);\n\nconst within = value => {\n  const ms = Date.parse(value);\n  return Number.isFinite(ms) && ms >= from && ms <= to;\n};\n\nconst journal = $('Retrieve Execution History').all()\n  .map(i => i.json)\n  .filter(r => r.executionId && within(r.timestamp) &&\n    (config.executionMode === 'ALL' ||\n     r.executionMode === config.executionMode))\n  .sort((a,b) => Date.parse(b.timestamp) - Date.parse(a.timestamp));\n\nconst latest = journal[0] ?? {};\n\nconst queue = $input.all().map(i => i.json)\n  .filter(r => r.outboxKey && r.source === 'ORCHESTRATOR');\n\nconst recent = queue.filter(r => within(r.createdAt));\n\nconst count = (rows, pred) => rows.filter(pred).length;\n\nconst parse = x => {\n  try {\n    return JSON.parse(x ?? '{}');\n  } catch {\n    return {};\n  }\n};\n\nconst diag = recent.map(r =>\n  parse(r.payload).notification?.diagnostics ?? {}\n);\n\nconst accepted = count(recent, r =>\n  r.telegramStatus === 'ACCEPTED' &&\n  r.gmailStatus === 'ACCEPTED'\n);\n\nconst pending = count(queue, r => r.status === 'PENDING');\n\nconst processing = count(queue, r => r.status === 'PROCESSING');\n\nconst attention = count(queue, r =>\n  ['RETRY','DEAD_LETTER'].includes(r.status) ||\n  (r.status === 'PROCESSING' && Date.parse(r.leaseUntil) <= to)\n);\n\nconst completedAI = count(diag, d =>\n  d.diagnosticStatus === 'AVAILABLE'\n);\n\nconst unavailableAI = count(diag, d =>\n  d.diagnosticStatus === 'UNAVAILABLE'\n);\n\nconst tokens = diag.reduce(\n  (s,d) => s + (Number(d.tokenUsage?.total_tokens) || 0),\n  0\n);\n\nconst e = x => String(x ?? '—').replace(/[&<>\"']/g, c =>\n  ({\n    '&':'&amp;',\n    '<':'&lt;',\n    '>':'&gt;',\n    '\"':'&quot;',\n    \"'\":'&#39;'\n  })[c]\n);\n\nconst n = x => x == null\n  ? '—'\n  : Number(x).toLocaleString('en-GB');\n\nconst date = x => {\n  const d = new Date(x);\n\n  return x && Number.isFinite(d.getTime())\n    ? d.toLocaleString('en-GB',{\n        timeZone:'Europe/Bucharest',\n        day:'2-digit',\n        month:'short',\n        hour:'2-digit',\n        minute:'2-digit'\n      })\n    : '—';\n};\n\nconst tone = s =>\n  ['HEALTHY','UP','RECOVERED','COMPLETED','ACCEPTED'].includes(s)\n    ? 'good'\n    : ['DOWN','CRITICAL','UNREACHABLE','FAILED','DEAD_LETTER'].includes(s)\n      ? 'bad'\n      : ['DEGRADED','RETRY','PROCESSING','PENDING',\n         'STATUS_CHANGED','NEW_INCIDENT'].includes(s)\n        ? 'warn'\n        : 'neutral';\n\nconst pill = s =>\n  '<span class=\"pill '+tone(s)+'\">'+\n  e(s || 'UNKNOWN')+\n  '</span>';\n\nconst metric = (label,value,detail='') =>\n  '<article class=\"card\">'+\n  '<div class=\"label\">'+e(label)+'</div>'+\n  '<strong>'+e(value)+'</strong>'+\n  '<div class=\"detail\">'+e(detail)+'</div>'+\n  '</article>';\n\nconst service = (label,status) =>\n  '<div class=\"service\"><span>'+\n  e(label)+'</span>'+pill(status)+'</div>';\n\nconst incidents = recent.flatMap(r => {\n\n  const notification =\n    parse(r.payload).notification ?? {};\n\n  return (\n    Array.isArray(notification.events)\n      ? notification.events\n      : []\n  )\n  .filter(x =>\n    ['NEW_INCIDENT','STATUS_CHANGED','RECOVERED']\n      .includes(x.event)\n  )\n  .map(x => ({\n    ...x,\n    time: notification.timestamp ?? r.createdAt,\n    state: r.status\n  }));\n\n})\n.sort((a,b) => Date.parse(b.time)-Date.parse(a.time))\n.slice(0,12);\n\nconst rows = incidents.map(r =>\n  '<tr>'+\n  '<td>'+e(date(r.time))+'</td>'+\n  '<td>'+e(r.name)+'</td>'+\n  '<td>'+e(r.category)+'</td>'+\n  '<td>'+pill(r.event)+'</td>'+\n  '<td>'+pill(r.status)+'</td>'+\n  '<td>'+pill(r.state)+'</td>'+\n  '</tr>'\n).join('') ||\n  '<tr><td colspan=\"6\" class=\"empty\">'+\n  'No incident transitions recorded in this window.'+\n  '</td></tr>';\n\nconst ex = kpi.executionMetrics ?? {};\nconst infra = kpi.infrastructureMetrics ?? {};\nconst inc = kpi.incidentMetrics ?? {};\nconst not = kpi.notificationMetrics ?? {};\n\nconst avg = ex.averageDurationMs == null\n  ? '—'\n  : n(ex.averageDurationMs)+' ms';\n\nconst p95 = ex.p95DurationMs == null\n  ? '—'\n  : n(ex.p95DurationMs)+' ms';\n\nconst healthy = infra.healthySamplePercentage == null\n  ? '—'\n  : n(infra.healthySamplePercentage)+'%';\n\nconst html = `\n<!doctype html>\n<html lang=\"en\">\n\n<head>\n\n<meta charset=\"utf-8\">\n<meta name=\"viewport\"\n      content=\"width=device-width, initial-scale=1\">\n\n<title>HomeOps Insights</title>\n\n<style>\n\n:root {\n  color-scheme:light;\n  --text:#152a30;\n  --muted:#60727c;\n  --line:#dce7e7;\n}\n\n* {\n  box-sizing:border-box;\n}\n\nbody {\n  margin:0;\n  background:#f3f7f7;\n  color:var(--text);\n  font:15px/1.5 system-ui,sans-serif;\n}\n\nmain {\n  max-width:1150px;\n  margin:auto;\n  padding:30px 20px 36px;\n}\n\nheader {\n  display:flex;\n  align-items:flex-start;\n  justify-content:space-between;\n  gap:14px;\n  flex-wrap:wrap;\n  margin-bottom:20px;\n}\n\nh1 {\n  font-size:30px;\n  letter-spacing:-.04em;\n  margin:0;\n}\n\nh2 {\n  font-size:18px;\n  margin:0 0 14px;\n}\n\np {\n  margin:4px 0;\n  color:var(--muted);\n}\n\n.scope {\n  background:white;\n  border:1px solid var(--line);\n  border-radius:8px;\n  padding:8px 12px;\n  color:var(--muted);\n}\n\n.hero {\n  background:#123b40;\n  color:white;\n  padding:22px;\n  border-radius:12px;\n  display:grid;\n  grid-template-columns:1.2fr 1fr;\n  gap:20px;\n}\n\n.hero h2,.hero p {\n  color:white;\n}\n\n.hero p {\n  opacity:.82;\n}\n\n.hero .value {\n  font-size:28px;\n  font-weight:700;\n}\n\n.hero .value .pill {\n  font-size:23px;\n  padding:5px 12px;\n}\n\n.services {\n  display:grid;\n  gap:8px;\n}\n\n.service {\n  display:flex;\n  justify-content:space-between;\n  align-items:center;\n  gap:8px;\n  padding:10px 12px;\n  background:#ffffff13;\n  border-radius:8px;\n}\n\n.pill {\n  display:inline-block;\n  font-size:12px;\n  font-weight:700;\n  padding:3px 8px;\n  border-radius:5px;\n  white-space:nowrap;\n}\n\n.good {\n  color:#17634a;\n  background:#dcf7e9;\n}\n\n.warn {\n  color:#8a5100;\n  background:#fff0ce;\n}\n\n.bad {\n  color:#a12727;\n  background:#fee5e5;\n}\n\n.neutral {\n  color:#54646d;\n  background:#e8eff0;\n}\n\n.grid {\n  display:grid;\n  grid-template-columns:repeat(4,minmax(0,1fr));\n  gap:12px;\n  margin:14px 0 22px;\n}\n\n.card,.panel {\n  background:white;\n  border:1px solid var(--line);\n  border-radius:10px;\n  padding:15px;\n}\n\n.label {\n  font-size:13px;\n  font-weight:650;\n  color:var(--muted);\n}\n\n.card strong {\n  display:block;\n  font-size:27px;\n  line-height:1.3;\n  margin:7px 0;\n}\n\n.detail {\n  font-size:12px;\n  color:var(--muted);\n}\n\n.panels {\n  display:grid;\n  grid-template-columns:1fr 1fr;\n  gap:12px;\n  margin-bottom:18px;\n}\n\n.line {\n  display:flex;\n  align-items:center;\n  justify-content:space-between;\n  border-top:1px solid var(--line);\n  padding:10px 0;\n  gap:10px;\n}\n\n.line strong {\n  font-variant-numeric:tabular-nums;\n}\n\n.table-wrap {\n  overflow:auto;\n}\n\ntable {\n  width:100%;\n  border-collapse:collapse;\n  min-width:620px;\n}\n\nth,td {\n  text-align:left;\n  padding:11px 8px;\n  border-bottom:1px solid var(--line);\n  font-size:13px;\n}\n\nth {\n  color:var(--muted);\n  font-weight:600;\n}\n\n.empty {\n  text-align:center;\n  color:var(--muted);\n}\n\nfooter {\n  margin-top:16px;\n  font-size:12px;\n  color:var(--muted);\n}\n\n@media(max-width:800px) {\n  .hero,.panels {\n    grid-template-columns:1fr;\n  }\n\n  .grid {\n    grid-template-columns:repeat(2,minmax(0,1fr));\n  }\n}\n\n@media(max-width:400px) {\n  .grid {\n    grid-template-columns:1fr;\n  }\n\n  .card strong {\n    font-size:23px;\n  }\n}\n\n</style>\n\n</head>\n\n<body>\n\n<main>\n\n<header>\n\n<div>\n<h1>HomeOps Insights</h1>\n<p>Infrastructure health and incident activity</p>\n</div>\n\n<div class=\"scope\">\nLast ${e(config.periodHours ?? 24)} hours ·\n${e(config.executionMode)}\n<br>\nUpdated ${e(date(config.to))}\n</div>\n\n</header>\n\n<section class=\"hero\">\n\n<div>\n\n<h2>Latest recorded infrastructure status</h2>\n\n<div class=\"value\">\n${pill(latest.overallStatus)}\n</div>\n\n<p>\nObserved ${e(date(latest.timestamp))} ·\n${e(n(latest.activeIncidents))} active incidents\n</p>\n\n</div>\n\n<div class=\"services\">\n\n${service('Applications',latest.applicationStatus)}\n\n${service('Network',latest.networkStatus)}\n\n${service('Internet',latest.internetStatus)}\n\n</div>\n\n</section>\n\n<div class=\"grid\">\n\n${metric(\n  'Recorded monitoring cycles',\n  n(ex.recordedExecutions),\n  'Production journal'\n)}\n\n${metric(\n  'Healthy samples',\n  healthy,\n  'Sample-based, not uptime'\n)}\n\n${metric(\n  'New incidents',\n  n(inc.newIncidents),\n  'Detected transitions'\n)}\n\n${metric(\n  'Recovered incidents',\n  n(inc.recoveredIncidents),\n  'Recorded recoveries'\n)}\n\n${metric(\n  'Quiet ongoing cycles',\n  n(not.suppressedOngoingAlertCycles),\n  'No repeat alert required'\n)}\n\n${metric(\n  'Average execution',\n  avg,\n  'Monitoring and queueing'\n)}\n\n${metric(\n  'P95 execution',\n  p95,\n  'Recorded cycle duration'\n)}\n\n${metric(\n  'Pending / processing',\n  n(pending)+' / '+n(processing),\n  'All outstanding queue records'\n)}\n\n</div>\n\n<div class=\"panels\">\n\n<section class=\"panel\">\n\n<h2>Notification delivery</h2>\n\n<div class=\"line\">\n<span>Queue requests in window</span>\n<strong>${e(n(recent.length))}</strong>\n</div>\n\n<div class=\"line\">\n<span>Both providers accepted</span>\n<strong>${e(n(accepted))}</strong>\n</div>\n\n<div class=\"line\">\n<span>Needs attention (all records)</span>\n<strong>${e(n(attention))}</strong>\n</div>\n\n<p class=\"detail\">\nProvider acceptance is not confirmed receipt.\nQueue data can include manual real-system tests.\n</p>\n\n</section>\n\n<section class=\"panel\">\n\n<h2>AI diagnostics</h2>\n\n<div class=\"line\">\n<span>Available reports</span>\n<strong>${e(n(completedAI))}</strong>\n</div>\n\n<div class=\"line\">\n<span>Unavailable reports</span>\n<strong>${e(n(unavailableAI))}</strong>\n</div>\n\n<div class=\"line\">\n<span>Recorded tokens</span>\n<strong>${e(n(tokens))}</strong>\n</div>\n\n<p class=\"detail\">\nFrom persisted notification payloads only;\nmissing usage is not billed-usage data.\n</p>\n\n</section>\n\n</div>\n\n<section class=\"panel\">\n\n<h2>Recent incident activity</h2>\n\n<div class=\"table-wrap\">\n\n<table>\n\n<thead>\n\n<tr>\n<th>Time</th>\n<th>Service</th>\n<th>Category</th>\n<th>Event</th>\n<th>Status</th>\n<th>Queue</th>\n</tr>\n\n</thead>\n\n<tbody>\n\n${rows}\n\n</tbody>\n\n</table>\n\n</div>\n\n</section>\n\n<footer>\nRead-only dashboard · Refresh the browser to update ·\nTimes shown in Bucharest local time ·\nInfrastructure samples are not a service-level guarantee.\n</footer>\n\n</main>\n\n</body>\n\n</html>\n`;\n\nreturn [{\n  json: {\n    html\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        240,
+        -16
+      ],
+      "id": "33a9166d-53c0-472b-adda-8f6d6b4d83ec",
+      "name": "Render Dashboard"
+    },
+    {
+      "parameters": {
+        "respondWith": "text",
+        "responseBody": "={{ $json.html }}",
+        "options": {
+          "responseCode": 200,
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Cache-Control",
+                "value": "no-store"
+              }
+            ]
+          }
+        }
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        464,
+        -16
+      ],
+      "id": "2d53770f-84a3-4c45-99eb-b1163b6a4bb3",
+      "name": "Display Dashboard"
+    },
+    {
+      "parameters": {
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "value": "u4l4LeqrUlmmnWwp",
+          "mode": "list",
+          "cachedResultName": "homeops_outbox",
+          "cachedResultUrl": "/projects/pTuvTrnO1Mdo4Z1z/datatables/u4l4LeqrUlmmnWwp"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "source",
+              "keyValue": "ORCHESTRATOR"
+            }
+          ]
+        },
+        "returnAll": true
+      },
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        16,
+        -16
+      ],
+      "id": "193aaf0c-a5e2-4486-92e0-869f1daf3d31",
+      "name": "Retrieve Outbox History",
+      "alwaysOutputData": true
+    }
+  ],
+  "connections": {
+    "Define Reporting Window": {
+      "main": [
+        [
+          {
+            "node": "Retrieve Execution History",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Retrieve Execution History": {
+      "main": [
+        [
+          {
+            "node": "Calculate Operational KPIs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Dashboard Request": {
+      "main": [
+        [
+          {
+            "node": "Define Reporting Window",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Calculate Operational KPIs": {
+      "main": [
+        [
+          {
+            "node": "Retrieve Outbox History",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Render Dashboard": {
+      "main": [
+        [
+          {
+            "node": "Display Dashboard",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Retrieve Outbox History": {
+      "main": [
+        [
+          {
+            "node": "Render Dashboard",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  }
+}

@@ -1,0 +1,746 @@
+{
+  "id": "ULIu1IRj4qLEdIBx",
+  "name": "HomeOps - Orchestrator",
+  "active": false,
+  "nodes": [
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        -144,
+        -144
+      ],
+      "id": "4bae51c5-6a2f-4296-9e6f-0fb08f163f66",
+      "name": "When clicking ‘Execute workflow’"
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "KMSdkV9b3RXYivny",
+          "mode": "list",
+          "cachedResultUrl": "/workflow/KMSdkV9b3RXYivny",
+          "cachedResultName": "HomeOps - Application Health"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {},
+          "matchingColumns": [],
+          "schema": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.4,
+      "position": [
+        304,
+        -240
+      ],
+      "id": "456315f5-9f18-47a9-abcf-742ed21fecd6",
+      "name": "Collect Application Health",
+      "alwaysOutputData": true,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "nLBO1Zg7FqYTYcZ3",
+          "mode": "list",
+          "cachedResultUrl": "/workflow/nLBO1Zg7FqYTYcZ3",
+          "cachedResultName": "HomeOps - UniFi Telemetry"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {},
+          "matchingColumns": [],
+          "schema": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.4,
+      "position": [
+        528,
+        -240
+      ],
+      "id": "afd07981-28b9-4625-ad16-bba3a60f1b56",
+      "name": "Collect Network Health",
+      "alwaysOutputData": true,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "const applications =\n  $('Collect Application Health').first().json;\n\nconst network =\n  $('Collect Network Health').first().json;\n\nconst internet =\n  $('Collect Internet Health').first().json;\n\nconst applicationStatus =\n  applications.overallStatus ?? \"UNKNOWN\";\n\nconst networkStatus =\n  network.overallStatus ?? \"UNKNOWN\";\n\nconst internetStatus =\n  internet.overallStatus ?? \"UNKNOWN\";\n\nconst statuses = [\n  applicationStatus,\n  networkStatus,\n  internetStatus\n];\n\nlet overallStatus = \"HEALTHY\";\n\nif (\n  statuses.includes(\"DOWN\") ||\n  statuses.includes(\"CRITICAL\") ||\n  statuses.includes(\"UNREACHABLE\")\n) {\n  overallStatus = \"CRITICAL\";\n} else if (statuses.includes(\"UNKNOWN\")) {\n  overallStatus = \"UNKNOWN\";\n} else if (statuses.includes(\"DEGRADED\")) {\n  overallStatus = \"DEGRADED\";\n}\n\nreturn [{\n  json: {\n    timestamp: new Date().toISOString(),\n    overallStatus,\n    applicationStatus,\n    networkStatus,\n    internetStatus,\n    applicationIncidents:\n      applications.incidents ?? [],\n    networkAnomalies:\n      network.anomalies ?? [],\n    internetAnomalies:\n      (internet.probes ?? []).filter(\n        p => p.status === \"DOWN\"\n      ),\n    applications,\n    network,\n    internet\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        976,
+        -240
+      ],
+      "id": "5e098a5b-8dfb-4a83-ad12-5d80a02a27cd",
+      "name": "Generate Unified Health Report"
+    },
+    {
+      "parameters": {
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "value": "cHDPpIzBPcusO4uW",
+          "mode": "list",
+          "cachedResultName": "homeops_state",
+          "cachedResultUrl": "/projects/pTuvTrnO1Mdo4Z1z/datatables/cHDPpIzBPcusO4uW"
+        },
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "key",
+              "keyValue": "infrastructure"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1200,
+        -240
+      ],
+      "id": "5e5b2e04-e638-4312-8428-955ef6faf1b8",
+      "name": "Load Previous State"
+    },
+    {
+      "parameters": {
+        "jsCode": "const report =\n  $('Generate Unified Health Report').first().json;\n\nconst previous = JSON.parse(\n  $input.first().json.snapshot || \"{}\"\n);\n\nconst next = { ...previous };\nconst events = [];\n\nconst timestamp = new Date().toISOString();\n\nfunction evaluate(key, name, category, status) {\n  const old = previous[key];\n\n  if (status === \"UP\") {\n    if (old) {\n      events.push({\n        event: \"RECOVERED\",\n        name,\n        category,\n        previousStatus: old.status,\n        status,\n        timestamp\n      });\n\n      delete next[key];\n    }\n\n    return;\n  }\n\n  if (![\"DOWN\", \"DEGRADED\"].includes(status)) {\n    return;\n  }\n\n  let event = \"ONGOING\";\n\n  if (!old) {\n    event = \"NEW_INCIDENT\";\n  } else if (old.status !== status) {\n    event = \"STATUS_CHANGED\";\n  }\n\n  next[key] = {\n    name,\n    category,\n    status,\n    firstSeen: old?.firstSeen ?? timestamp,\n    lastSeen: timestamp\n  };\n\n  events.push({\n    event,\n    ...next[key]\n  });\n}\n\n// Evaluate application health only when telemetry is available\nif (report.applicationStatus !== \"UNKNOWN\") {\n  for (const service of report.applications?.services ?? []) {\n    evaluate(\n      \"app:\" + service.service,\n      service.service,\n      \"Application\",\n      service.status\n    );\n  }\n}\n\n// Evaluate network health only when telemetry is available\nif (report.networkStatus !== \"UNKNOWN\") {\n  for (const device of report.network?.devices ?? []) {\n    evaluate(\n      \"network:\" + device.name,\n      device.name,\n      \"Network\",\n      device.status\n    );\n  }\n}\n\nconst internetStateMap = {\n  HEALTHY: \"UP\",\n  DEGRADED: \"DEGRADED\",\n  UNREACHABLE: \"DOWN\"\n};\n\nconst internetHealth =\n  internetStateMap[report.internetStatus];\n\nif (internetHealth) {\n  evaluate(\n    \"internet:connectivity\",\n    \"Internet Connectivity\",\n    \"Internet\",\n    internetHealth\n  );\n}\n\nconst notifications = events.filter(\n  e => e.event !== \"ONGOING\"\n);\n\nreturn [{\n  json: {\n    timestamp,\n    overallStatus: report.overallStatus,\n    activeIncidents: Object.values(next),\n    activeIncidentCount: Object.keys(next).length,\n    events,\n    notifications,\n    notificationRequired: notifications.length > 0,\n    snapshot: JSON.stringify(next)\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1424,
+        -240
+      ],
+      "id": "5971fb51-f460-4b9d-a7f6-7cece35842b6",
+      "name": "Detect Incident Transitions"
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "dataTableId": {
+          "__rl": true,
+          "value": "cHDPpIzBPcusO4uW",
+          "mode": "list",
+          "cachedResultName": "homeops_state",
+          "cachedResultUrl": "/projects/pTuvTrnO1Mdo4Z1z/datatables/cHDPpIzBPcusO4uW"
+        },
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "key",
+              "keyValue": "infrastructure"
+            }
+          ]
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "key": "infrastructure",
+            "snapshot": "={{ $json.snapshot }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "key",
+              "displayName": "key",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "snapshot",
+              "displayName": "snapshot",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        2688,
+        -224
+      ],
+      "id": "9fa3b847-cba5-43aa-911f-e2ec24926969",
+      "name": "Update row(s)"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "fb485bef-cb74-4d75-b69c-513e0c8401da",
+              "leftValue": "={{ $('Detect Incident Transitions').first().json.notificationRequired }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        1616,
+        -240
+      ],
+      "id": "b9af0231-beac-4958-a502-c34d8babf42f",
+      "name": "Notification Required?"
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes",
+              "minutesInterval": 1
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.4,
+      "position": [
+        -144,
+        -336
+      ],
+      "id": "2079ba38-e354-4827-b233-be09aec3e686",
+      "name": "Schedule Trigger"
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "oKzVQvu4BZZLyF1c",
+          "mode": "list",
+          "cachedResultUrl": "/workflow/oKzVQvu4BZZLyF1c",
+          "cachedResultName": "HomeOps - Internet Health"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {},
+          "matchingColumns": [],
+          "schema": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.4,
+      "position": [
+        752,
+        -240
+      ],
+      "id": "d5970666-59f6-428e-aaf5-c54282c991eb",
+      "name": "Collect Internet Health",
+      "alwaysOutputData": true,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "return [{\n  json: {\n    ...$input.first().json,\n\n    executionId: String($execution.id),\n\n    executionMode: $execution.mode,\n\n    startedAt: new Date().toISOString(),\n\n    startedAtMs: Date.now()\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        80,
+        -240
+      ],
+      "id": "7114bc1f-8703-4b18-9809-cf42ca8cf535",
+      "name": "Record Execution Start"
+    },
+    {
+      "parameters": {
+        "jsCode": "const start =\n  $('Record Execution Start').first().json;\n\nconst report =\n  $('Generate Unified Health Report').first().json;\n\nconst transitions =\n  $('Detect Incident Transitions').first().json;\n\nconst events = transitions.events ?? [];\n\nconst count = type =>\n  events.filter(event => event.event === type).length;\n\nconst notificationRequired =\n  transitions.notificationRequired === true;\n\nconst deliveryStatus = notificationRequired\n  ? \"QUEUED\"\n  : \"NOT_REQUIRED\";\n\nconst aiStatus = notificationRequired && events.some(\n  e => [\"NEW_INCIDENT\", \"STATUS_CHANGED\"].includes(e.event)\n)\n  ? \"DEFERRED\"\n  : \"NOT_REQUIRED\";\n\nreturn [{\n  json: {\n    executionId: start.executionId,\n\n    executionMode: start.executionMode,\n\n    timestamp: new Date().toISOString(),\n\n    durationMs: Date.now() - start.startedAtMs,\n\n    overallStatus: report.overallStatus ?? \"UNKNOWN\",\n\n    applicationStatus: report.applicationStatus ?? \"UNKNOWN\",\n\n    networkStatus: report.networkStatus ?? \"UNKNOWN\",\n\n    internetStatus: report.internetStatus ?? \"UNKNOWN\",\n\n    activeIncidents: transitions.activeIncidentCount ?? 0,\n\n    newIncidents: count(\"NEW_INCIDENT\"),\n\n    ongoingIncidents: count(\"ONGOING\"),\n\n    recoveredIncidents: count(\"RECOVERED\"),\n\n    changedIncidents: count(\"STATUS_CHANGED\"),\n\n    notificationRequired,\n\n    deliveryStatus,\n\n    aiStatus,\n\n    aiTokens: aiStatus === \"NOT_REQUIRED\"\n      ? 0\n      : null\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2896,
+        -224
+      ],
+      "id": "324e0353-3c8f-47ef-96bc-5d5d9d144c64",
+      "name": "Generate Execution Metrics"
+    },
+    {
+      "parameters": {
+        "dataTableId": {
+          "__rl": true,
+          "value": "gk4st4dWkb5WEKN3",
+          "mode": "list",
+          "cachedResultName": "homeops_executions",
+          "cachedResultUrl": "/projects/pTuvTrnO1Mdo4Z1z/datatables/gk4st4dWkb5WEKN3"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {
+            "notificationRequired": false
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "executionId",
+              "displayName": "executionId",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "executionMode",
+              "displayName": "executionMode",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "timestamp",
+              "displayName": "timestamp",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "durationMs",
+              "displayName": "durationMs",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "overallStatus",
+              "displayName": "overallStatus",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "applicationStatus",
+              "displayName": "applicationStatus",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "networkStatus",
+              "displayName": "networkStatus",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "internetStatus",
+              "displayName": "internetStatus",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "activeIncidents",
+              "displayName": "activeIncidents",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "newIncidents",
+              "displayName": "newIncidents",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "ongoingIncidents",
+              "displayName": "ongoingIncidents",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "recoveredIncidents",
+              "displayName": "recoveredIncidents",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "changedIncidents",
+              "displayName": "changedIncidents",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "notificationRequired",
+              "displayName": "notificationRequired",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "boolean",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "deliveryStatus",
+              "displayName": "deliveryStatus",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "aiStatus",
+              "displayName": "aiStatus",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "aiTokens",
+              "displayName": "aiTokens",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "readOnly": false,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {
+          "optimizeBulk": false
+        }
+      },
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        3104,
+        -224
+      ],
+      "id": "66a3e9e1-dbf7-4a2b-902b-c9def00476c8",
+      "name": "Save Execution Metrics"
+    },
+    {
+      "parameters": {
+        "jsCode": "const notification =\n  $('Detect Incident Transitions').first().json;\n\nconst report =\n  $('Generate Unified Health Report').first().json;\n\nconst previous =\n  $('Load Previous State').first().json;\n\nif (!previous.updatedAt) {\n  throw new Error(\"Missing previous state revision\");\n}\n\n// Stable identity for this notification request.\nconst signatures = (notification.events ?? [])\n  .filter(e => [\n    \"NEW_INCIDENT\",\n    \"STATUS_CHANGED\",\n    \"RECOVERED\"\n  ].includes(e.event))\n  .map(e => JSON.stringify([\n    e.event,\n    e.category,\n    e.name,\n    e.status\n  ]))\n  .sort();\n\nconst outboxKey = JSON.stringify([\n  \"homeops\",\n  String(previous.id),\n  String(previous.updatedAt),\n  signatures\n]);\n\nreturn [{\n  json: {\n    outboxKey,\n    source: \"ORCHESTRATOR\",\n    notification,\n    report\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1872,
+        -336
+      ],
+      "id": "f5714de8-ec32-4022-8921-2733c5cf7e0a",
+      "name": "Prepare Queue Request"
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "K1Xzo7ZHXDp1lRs4",
+          "mode": "list",
+          "cachedResultUrl": "/workflow/K1Xzo7ZHXDp1lRs4",
+          "cachedResultName": "HomeOps - Queue Notification"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {},
+          "matchingColumns": [],
+          "schema": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.4,
+      "position": [
+        2128,
+        -336
+      ],
+      "id": "30907718-62eb-4d04-a19c-77f5914797d7",
+      "name": "Queue Notification"
+    },
+    {
+      "parameters": {
+        "jsCode": "const transitions =\n  $('Detect Incident Transitions').first().json;\n\nif (transitions.notificationRequired === true) {\n\n  if (!$('Queue Notification').isExecuted) {\n    throw new Error(\"Notification not queued\");\n  }\n\n  const queue =\n    $('Queue Notification').first().json;\n\n  if (queue.queueStatus !== \"PERSISTED\") {\n    throw new Error(\"Queue persistence not confirmed\");\n  }\n}\n\nreturn [{\n  json: transitions\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2464,
+        -224
+      ],
+      "id": "653ba3a6-6d54-49f7-a90b-4c3ecf3541dd",
+      "name": "Prepare State Commit"
+    }
+  ],
+  "connections": {
+    "When clicking ‘Execute workflow’": {
+      "main": [
+        [
+          {
+            "node": "Record Execution Start",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Collect Application Health": {
+      "main": [
+        [
+          {
+            "node": "Collect Network Health",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Collect Network Health": {
+      "main": [
+        [
+          {
+            "node": "Collect Internet Health",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Generate Unified Health Report": {
+      "main": [
+        [
+          {
+            "node": "Load Previous State",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Load Previous State": {
+      "main": [
+        [
+          {
+            "node": "Detect Incident Transitions",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Detect Incident Transitions": {
+      "main": [
+        [
+          {
+            "node": "Notification Required?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Update row(s)": {
+      "main": [
+        [
+          {
+            "node": "Generate Execution Metrics",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Notification Required?": {
+      "main": [
+        [
+          {
+            "node": "Prepare Queue Request",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Prepare State Commit",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Schedule Trigger": {
+      "main": [
+        [
+          {
+            "node": "Record Execution Start",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Collect Internet Health": {
+      "main": [
+        [
+          {
+            "node": "Generate Unified Health Report",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Record Execution Start": {
+      "main": [
+        [
+          {
+            "node": "Collect Application Health",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Generate Execution Metrics": {
+      "main": [
+        [
+          {
+            "node": "Save Execution Metrics",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Queue Request": {
+      "main": [
+        [
+          {
+            "node": "Queue Notification",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Queue Notification": {
+      "main": [
+        [
+          {
+            "node": "Prepare State Commit",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare State Commit": {
+      "main": [
+        [
+          {
+            "node": "Update row(s)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  }
+}

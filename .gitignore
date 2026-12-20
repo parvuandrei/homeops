@@ -1,0 +1,23 @@
+# Secrets
+.env
+.env.*
+!.env.example
+*.key
+*.pem
+credentials*.json
+secrets*.json
+
+# Private exports and backups
+private/
+exports/
+backups/
+.n8n/
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+
+# Development artifacts
+node_modules/
+__pycache__/
+*.log
+.DS_Store
